@@ -8,6 +8,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -208,8 +211,21 @@ fun TopBar(
                 onClick = onApiStatus,
             )
         }
-        Spacer(Modifier.width(d(30)))
-        Row(horizontalArrangement = Arrangement.spacedBy(d(6)), verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.width(if (ui.phone) d(10) else d(30)))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(if (ui.phone) d(2) else d(6)),
+            verticalAlignment = Alignment.CenterVertically,
+            // 手机竖屏宽度只够放三四个导航项：中间这段改成可横向滑动并显式裁剪，
+            // 吃掉剩余宽度，让右侧搜索/账号固定在右上角不被挤出去或压住导航项。
+            modifier = if (ui.phone) {
+                Modifier
+                    .weight(1f)
+                    .clipToBounds()
+                    .horizontalScroll(rememberScrollState())
+            } else {
+                Modifier
+            },
+        ) {
             val entries = navEntries.ifEmpty {
                 Tab.entries.filter { it.inTopBar }.map { com.hongguotv.nativeapp.ui.nav.NavEntry.Builtin(it) }
             }
@@ -238,7 +254,8 @@ fun TopBar(
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
+        // 大屏时用弹性空白把工具位推到右边；手机已由导航区 weight 占位，再加会两边抢空间。
+        if (!ui.phone) Spacer(Modifier.weight(1f))
         // 右侧工具位（时钟/投播/搜索/账号）按「下」统一交给当前页内容区。
         // 不接管的话几何搜索会落到内容区某个不确定的位置，甚至跨到别页的落点上。
         Row(
@@ -253,12 +270,16 @@ fun TopBar(
                 }
             },
         ) {
-            if (clock.isNotBlank()) {
+            // 手机竖屏没有横向余量放时钟，直接让位给搜索和账号。
+            if (clock.isNotBlank() && !ui.phone) {
                 Text(clock, style = MaterialTheme.typography.labelMedium, color = Paper.Tertiary)
                 Spacer(Modifier.width(d(16)))
             }
-            CastEntry(onCast)
-            Spacer(Modifier.width(d(10)))
+            // 投播是「扫码把手机分享文案推到电视」的电视侧入口，手机端没有使用场景。
+            if (!ui.phone) {
+                CastEntry(onCast)
+                Spacer(Modifier.width(d(10)))
+            }
             RoundIconButton(Icons.Rounded.Search, onSearch, size = d(40), iconSize = d(18), contentDescription = "搜索")
             Spacer(Modifier.width(d(14)))
             AccountChip(
@@ -323,8 +344,8 @@ private fun NavItem(
         // 原实现把线当成 Column 的一员，导致「没选中时文字偏上、下方空一截」。
         Box(
             modifier = Modifier
-                .height(d(50))
-                .padding(horizontal = d(16)),
+                .height(if (ui.phone) d(44) else d(50))
+                .padding(horizontal = if (ui.phone) d(11) else d(16)),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -392,7 +413,7 @@ private fun AccountChip(
             .background(if (focused) Color(0x1FFFFFFF) else Color(0x0DFFFFFF))
             .border(d(1f), if (focused) Rouge.Bright else Ink.LineSoft, RoundedCornerShape(d(999)))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(start = d(6), end = d(13), top = d(5), bottom = d(5)),
+            .padding(start = d(6), end = if (ui.phone) d(6) else d(13), top = d(5), bottom = d(5)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -417,12 +438,15 @@ private fun AccountChip(
                 )
             }
         }
-        Spacer(Modifier.width(d(8)))
-        Text(
-            name ?: "登录",
-            style = MaterialTheme.typography.labelSmall,
-            color = Paper.Secondary,
-        )
+        // 手机顶栏寸土寸金：只留头像圆点，昵称让位给导航项（点进去就是账号页）。
+        if (!ui.phone) {
+            Spacer(Modifier.width(d(8)))
+            Text(
+                name ?: "登录",
+                style = MaterialTheme.typography.labelSmall,
+                color = Paper.Secondary,
+            )
+        }
     }
 }
 

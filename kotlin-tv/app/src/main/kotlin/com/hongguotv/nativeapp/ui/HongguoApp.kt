@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hongguotv.nativeapp.ui
 
+import com.hongguotv.nativeapp.ui.components.PhoneBottomNav
+import com.hongguotv.nativeapp.ui.components.PhoneHeader
+import com.hongguotv.nativeapp.ui.theme.ui
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -75,6 +80,7 @@ import java.util.Locale
 
 @Composable
 fun HongguoApp(vm: AppViewModel) {
+    val phoneLayout = ui.phone
     val state by vm.state.collectAsStateWithLifecycle()
     val navLayout by vm.navLayout.collectAsStateWithLifecycle()
     val navEntries = remember(navLayout) { navLayout.visibleEntries() }
@@ -510,6 +516,14 @@ fun HongguoApp(vm: AppViewModel) {
     //   ③ 已经在首页导航栏 → 退出 app。
     // 这样任意主 tab 都遵循「内容 → 本页导航 → 首页 → 退出」的层序，不再一步跳回首页。
     BackHandler(enabled = route == Route.Main) {
+        if (phoneLayout) {
+            when (tab) {
+                Tab.SETTINGS -> tab = Tab.ACCOUNT
+                Tab.HOME -> (context as? Activity)?.finish()
+                else -> tab = Tab.HOME
+            }
+            return@BackHandler
+        }
         // 启动播放模式下第一次按返回：放行到首页、不退出 app。
         // 门控期间（startupGate=true）与 feed 空已放行（gate=false）都走这里，
         // 统一做到「不管能不能读到 feed，开机按返回都回首页而不是回桌面」。
@@ -546,6 +560,7 @@ fun HongguoApp(vm: AppViewModel) {
                     // 启动播放门控：feed 就绪前显示启动态，不闪首页、不加载首页数据。
                     LoadingState(label = "正在准备推荐…")
                 } else Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().padding(bottom = if (phoneLayout) 72.dp else 0.dp)) {
                     MainTabContent(
                         tab = tab,
                         vm = vm,
@@ -601,7 +616,8 @@ fun HongguoApp(vm: AppViewModel) {
                         upFocus = tabAnchors[tab].takeIf { topBarAnchored },
                         contentReturnTick = contentReturnTick,
                     )
-                    TopBar(
+                    }
+                    if (!phoneLayout) TopBar(
                         current = tab,
                         onSelect = { selected -> tab = selected },
                         navEntries = navEntries,
@@ -633,6 +649,16 @@ fun HongguoApp(vm: AppViewModel) {
                         },
                         modifier = Modifier.align(Alignment.TopCenter),
                     )
+                    if (phoneLayout) {
+                        PhoneHeader(
+                            current = tab,
+                            onSearch = { vm.openSearch(); route = Route.Search },
+                            onNew = { tab = Tab.NEW_DRAMA },
+                            onBack = { tab = if (tab == Tab.SETTINGS) Tab.ACCOUNT else Tab.HOME },
+                            modifier = Modifier.align(Alignment.TopCenter),
+                        )
+                        PhoneBottomNav(tab, { tab = it }, Modifier.align(Alignment.BottomCenter))
+                    }
                 }
 
                 is Route.Cast -> CastScreen(
@@ -949,6 +975,7 @@ private fun MainTabContent(
     /** 焦点回顶栏的边沿计数，透传给当前 tab 列表做回顶滚动。 */
     contentReturnTick: Int = 0,
 ) {
+    val phoneLayout = ui.phone
     val favoriteIds = remember(state.library.version) { state.library.favorites.map { it.id }.toSet() }
     val progressById = remember(state.library.version) { state.library.history.associateBy { it.series.id } }
     // 账号中心点「我的收藏 / 观看历史」时的一次性分区请求：追剧页消费后立刻清空，
@@ -981,6 +1008,8 @@ private fun MainTabContent(
                 if (!state.account.syncEnabled) vm.refreshCloudCache()
                 // 预约无条件刷新：函数内部按开关决定写缓存（关）还是本机库（开），保持预约最新。
                 vm.loadCloudReservations(force = true)
+            } else if (phoneLayout) {
+                vm.switchLoginMode(LoginMode.PHONE)
             } else if (state.account.mode == LoginMode.QR && state.account.qrBitmap == null) {
                 vm.startQrLogin()
             }
@@ -1100,6 +1129,7 @@ private fun MainTabContent(
         }
 
         Tab.ACCOUNT -> AccountScreen(
+            onSettings = { onTab(Tab.SETTINGS) },
             state = state.account,
             library = state.library,
             onLogin = vm::startQrLogin,

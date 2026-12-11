@@ -41,7 +41,7 @@ fun CollectionScreen(
         return
     }
     LazyVerticalGrid(
-        columns = GridCells.Fixed(if (ui.compact) 5 else 8),
+        columns = GridCells.Fixed(ui.gridColumns(5, 8)),
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = ui.gutter, end = ui.gutter, top = d(96), bottom = d(60)),
         horizontalArrangement = Arrangement.spacedBy(d(16)),

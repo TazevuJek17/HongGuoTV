@@ -127,10 +127,19 @@ fun AccountScreen(
     onResume: (Series) -> Unit,
     onToggleSync: (Boolean, SyncMode) -> Unit,
     onSyncNow: () -> Unit,
+    onSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     entryFocus: FocusRequester? = null,
     upFocus: FocusRequester? = null,
 ) {
+    if (ui.phone) {
+        PhoneAccountPanel(
+            state, library, onSettings, onLogin, onSignOut, onSwitchMode,
+            onPhone, onCode, onSendCode, onVerify, onResetPhone, onCountryCode,
+            onOpenLibrary, onDetail, onResume, onToggleSync, onSyncNow, modifier,
+        )
+        return
+    }
     if (state.signedIn) {
         AccountCenter(
             state = state,
@@ -195,16 +204,25 @@ private fun LoginCard(
     upFocus: FocusRequester? = null,
 ) {
     val phoneMode = state.mode == LoginMode.PHONE
+    // 手机竖屏：卡片宽度必须服从屏幕（原来手机号模式写死 640dp，比 400dp 的屏幕还宽，
+    // 右侧的「红果账号 / 手机验证」整块被推出可视区）；高度也要放得下数字键盘。
+    val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+    val screenHeightDp = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
     val cardWidth by animateDpAsState(
-        targetValue = if (phoneMode) d(640) else d(340),
+        targetValue = when {
+            ui.phone -> screenWidthDp * 0.92f
+            phoneMode -> d(640)
+            else -> d(340)
+        },
         animationSpec = tween(200),
         label = "login-card-width",
     )
+    val cardHeight = if (ui.phone) screenHeightDp * 0.78f else d(470)
     val shape = RoundedCornerShape(d(26))
     Box(
         Modifier
             .width(cardWidth)
-            .height(d(470))
+            .height(cardHeight)
             .clip(shape)
             .background(Brush.verticalGradient(listOf(Color(0xFF171B25), Color(0xFF0B0E14))))
             .border(d(1f), Color(0x1FFFFFFF), shape),
@@ -448,95 +466,52 @@ private fun PhonePane(
         }
     }
 
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(d(22))) {
-        Column(
-            Modifier.weight(1f).fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(d(10)),
-        ) {
-            InputField(
-                icon = Icons.Rounded.PhoneAndroid,
-                label = "手机号",
-                value = state.phone,
-                placeholder = "请输入手机号",
-                active = target == InputTarget.PHONE,
+    // 手机竖屏：输入区在上、数字键盘在下（并排会把输入框压成一个小方块）。
+    if (ui.phone) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(d(12))) {
+            PhoneInputs(
                 modifier = Modifier.fillMaxWidth(),
-                onClick = { target = InputTarget.PHONE },
-                focusRequester = if (target == InputTarget.PHONE) entryFocus else null,
+                state = state,
+                target = target,
+                onTarget = { target = it },
+                onSendCode = onSendCode,
+                onVerify = onVerify,
+                onResetPhone = onResetPhone,
+                onShowCountryPicker = { showCountryPicker = true },
+                entryFocus = entryFocus,
+                codeFocus = codeFocus,
+                countryChipFocus = countryChipFocus,
                 upFocus = upFocus,
-                leftFocus = countryChipFocus,
-                valueLeading = {
-                    CountryCodeChip(
-                        code = state.countryCode,
-                        onClick = { showCountryPicker = true },
-                        focusRequester = countryChipFocus,
-                        // 只在号码框持有 entryFocus 时回指它：验证码模式下号码框 focusRequester 为 null，
-                        // 若仍指向会请求到已解绑的 requester（HomeScreen 有同类事故注释）。
-                        rightFocus = if (target == InputTarget.PHONE) entryFocus else null,
-                    )
-                },
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TvButton(
-                    text = when {
-                        state.sending -> "发送中…"
-                        state.countdown > 0 -> "重新获取 ${state.countdown}s"
-                        state.codeSent -> "重新发送"
-                        else -> "获取验证码"
-                    },
-                    onClick = onSendCode,
-                    modifier = Modifier.weight(1f),
-                    tone = ButtonTone.Ghost,
-                    enabled = !state.sending && state.countdown == 0,
-                )
-                if (state.codeSent) {
-                    Spacer(Modifier.width(d(8)))
-                    TvButton(text = "改号码", onClick = onResetPhone, tone = ButtonTone.Quiet)
-                }
-            }
-            Spacer(Modifier.height(d(6)))
-            InputField(
-                icon = Icons.Rounded.Sms,
-                label = if (state.codeSent) "验证码 · 已发送至 ${state.phoneMasked}" else "验证码",
-                value = state.code,
-                placeholder = if (state.codeSent) "请输入 4-8 位验证码" else "先获取验证码",
-                active = target == InputTarget.CODE && state.codeSent,
-                enabled = state.codeSent,
+            PhonePad(
                 modifier = Modifier.fillMaxWidth(),
-                onClick = { if (state.codeSent) target = InputTarget.CODE },
-                focusRequester = codeFocus,
-            )
-            Spacer(Modifier.weight(1f))
-            val hint = state.phoneError ?: state.message
-            if (hint != null) {
-                Text(
-                    hint,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (state.phoneError != null) Gold.Core else Signal.Jade,
-                    maxLines = 2,
-                )
-                Spacer(Modifier.height(d(2)))
-            }
-            TvButton(
-                text = if (state.verifying) "正在登录…" else "登录",
-                onClick = onVerify,
-                modifier = Modifier.fillMaxWidth(),
-                tone = ButtonTone.Primary,
-                enabled = state.codeValid && !state.verifying,
+                target = target,
+                onDigit = { type(it) },
+                onDelete = { backspace() },
+                onClear = { clear() },
             )
         }
-
-        Column(Modifier.width(d(232)).fillMaxHeight()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.PhoneAndroid, null, tint = Paper.Tertiary, modifier = Modifier.size(d(14)))
-                Spacer(Modifier.width(d(6)))
-                Text(
-                    if (target == InputTarget.PHONE) "数字键盘 · 手机号" else "数字键盘 · 验证码",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Paper.Tertiary,
-                )
-            }
-            Spacer(Modifier.height(d(10)))
-            NumberPad(
+    } else {
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(d(22))) {
+            PhoneInputs(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                state = state,
+                target = target,
+                onTarget = { target = it },
+                onSendCode = onSendCode,
+                onVerify = onVerify,
+                onResetPhone = onResetPhone,
+                onShowCountryPicker = { showCountryPicker = true },
+                entryFocus = entryFocus,
+                codeFocus = codeFocus,
+                countryChipFocus = countryChipFocus,
+                upFocus = upFocus,
+                // 横屏并排：右侧键盘固定宽度，左侧用弹性空白把登录按钮顶到底
+                fillHeight = true,
+            )
+            PhonePad(
+                modifier = Modifier.width(d(232)).fillMaxHeight(),
+                target = target,
                 onDigit = { type(it) },
                 onDelete = { backspace() },
                 onClear = { clear() },
@@ -553,6 +528,133 @@ private fun PhonePane(
                 onCountryCode(code)
             },
             onDismiss = { showCountryPicker = false },
+        )
+    }
+}
+
+/** 手机号 / 验证码输入区。竖屏与横屏两种排布共用。 */
+@Composable
+private fun PhoneInputs(
+    modifier: Modifier,
+    state: AccountState,
+    target: InputTarget,
+    onTarget: (InputTarget) -> Unit,
+    onSendCode: () -> Unit,
+    onVerify: () -> Unit,
+    onResetPhone: () -> Unit,
+    onShowCountryPicker: () -> Unit,
+    entryFocus: FocusRequester?,
+    codeFocus: FocusRequester?,
+    countryChipFocus: FocusRequester,
+    upFocus: FocusRequester?,
+    /**
+     * 是否用弹性空白把「登录」顶到卡片底部。
+     * 横屏并排时用 true；手机纵向布局必须 false —— 否则它会吃掉全部剩余高度，
+     * 把下面的数字键盘挤出卡片（表现为「不出现键盘」）。
+     */
+    fillHeight: Boolean = false,
+) {
+    Column(
+        modifier,
+        verticalArrangement = Arrangement.spacedBy(d(10)),
+    ) {
+        InputField(
+            icon = Icons.Rounded.PhoneAndroid,
+            label = "手机号",
+            value = state.phone,
+            placeholder = "请输入手机号",
+            active = target == InputTarget.PHONE,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { onTarget(InputTarget.PHONE) },
+            focusRequester = if (target == InputTarget.PHONE) entryFocus else null,
+            upFocus = upFocus,
+            leftFocus = countryChipFocus,
+            valueLeading = {
+                CountryCodeChip(
+                    code = state.countryCode,
+                    onClick = onShowCountryPicker,
+                    focusRequester = countryChipFocus,
+                    // 只在号码框持有 entryFocus 时回指它：验证码模式下号码框 focusRequester 为 null，
+                    // 若仍指向会请求到已解绑的 requester（HomeScreen 有同类事故注释）。
+                    rightFocus = if (target == InputTarget.PHONE) entryFocus else null,
+                )
+            },
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TvButton(
+                text = when {
+                    state.sending -> "发送中…"
+                    state.countdown > 0 -> "重新获取 ${state.countdown}s"
+                    state.codeSent -> "重新发送"
+                    else -> "获取验证码"
+                },
+                onClick = onSendCode,
+                modifier = Modifier.weight(1f),
+                tone = ButtonTone.Ghost,
+                enabled = !state.sending && state.countdown == 0,
+            )
+            if (state.codeSent) {
+                Spacer(Modifier.width(d(8)))
+                TvButton(text = "改号码", onClick = onResetPhone, tone = ButtonTone.Quiet)
+            }
+        }
+        Spacer(Modifier.height(d(6)))
+        InputField(
+            icon = Icons.Rounded.Sms,
+            label = if (state.codeSent) "验证码 · 已发送至 ${state.phoneMasked}" else "验证码",
+            value = state.code,
+            placeholder = if (state.codeSent) "请输入 4-8 位验证码" else "先获取验证码",
+            active = target == InputTarget.CODE && state.codeSent,
+            enabled = state.codeSent,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { if (state.codeSent) onTarget(InputTarget.CODE) },
+            focusRequester = codeFocus,
+        )
+        if (fillHeight) Spacer(Modifier.weight(1f))
+        val hint = state.phoneError ?: state.message
+        if (hint != null) {
+            Text(
+                hint,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (state.phoneError != null) Gold.Core else Signal.Jade,
+                maxLines = 2,
+            )
+            Spacer(Modifier.height(d(2)))
+        }
+        TvButton(
+            text = if (state.verifying) "正在登录…" else "登录",
+            onClick = onVerify,
+            modifier = Modifier.fillMaxWidth(),
+            tone = ButtonTone.Primary,
+            enabled = state.codeValid && !state.verifying,
+        )
+    }
+}
+
+/** 播放器式数字键盘（电视遥控器/触屏都能用）。 */
+@Composable
+private fun PhonePad(
+    modifier: Modifier,
+    target: InputTarget,
+    onDigit: (String) -> Unit,
+    onDelete: () -> Unit,
+    onClear: () -> Unit,
+) {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.PhoneAndroid, null, tint = Paper.Tertiary, modifier = Modifier.size(d(14)))
+            Spacer(Modifier.width(d(6)))
+            Text(
+                if (target == InputTarget.PHONE) "数字键盘 · 手机号" else "数字键盘 · 验证码",
+                style = MaterialTheme.typography.labelSmall,
+                color = Paper.Tertiary,
+            )
+        }
+        Spacer(Modifier.height(d(10)))
+        NumberPad(
+            onDigit = onDigit,
+            onDelete = onDelete,
+            onClear = onClear,
         )
     }
 }

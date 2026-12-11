@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hongguotv.nativeapp.ui.screens
 
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -136,6 +137,9 @@ fun SearchScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // 原来的返回按钮改成键盘开关：返回交给遥控器返回键，位置让给更常用的输入。
+                if (ui.phone) {
+                    RoundIconButton(Icons.AutoMirrored.Rounded.ArrowBack, onBack, size = 48.dp, iconSize = 22.dp, contentDescription = "返回")
+                } else {
                 KeyboardToggle(
                     active = state.keyboardVisible,
                     onClick = {
@@ -144,16 +148,17 @@ fun SearchScreen(
                         onKeyboard()
                     },
                 )
-                Spacer(Modifier.width(d(16)))
+                }
+                Spacer(Modifier.width(if (ui.phone) 4.dp else d(16)))
                 SearchField(
                     query = state.query,
                     onQuery = onQuery,
                     onClear = onClear,
                     onFocusChanged = { fieldFocused = it },
-                    modifier = Modifier.widthIn(min = d(420), max = d(760)).weight(1f),
+                    modifier = (if (ui.phone) Modifier else Modifier.widthIn(min = d(420), max = d(760))).weight(1f),
                 )
                 Spacer(Modifier.width(d(14)))
-                TvButton("搜索", onClick = { onSubmit(state.query) }, tone = ButtonTone.Primary)
+                TvButton("搜索", onClick = { focusManager.clearFocus(); ime?.hide(); onSubmit(state.query) }, tone = ButtonTone.Primary)
             }
 
             if (!state.submitted) {
@@ -168,7 +173,7 @@ fun SearchScreen(
                     SelectChip("短剧", state.type == ContentType.SHORT, onClick = { onType(ContentType.SHORT) })
                     SelectChip("漫剧", state.type == ContentType.COMIC, onClick = { onType(ContentType.COMIC) })
                     Spacer(Modifier.weight(1f))
-                    if (state.results.isNotEmpty()) {
+                    if (state.results.isNotEmpty() && !ui.phone) {
                         Text("找到 ${state.results.size} 部相关作品", style = MaterialTheme.typography.labelSmall, color = Paper.Tertiary)
                     }
                 }
@@ -186,7 +191,7 @@ fun SearchScreen(
                     )
                     else -> LazyVerticalGrid(
                         state = gridState,
-                        columns = GridCells.Fixed(if (ui.compact) 5 else 6),
+                        columns = GridCells.Fixed(ui.gridColumns()),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = ui.gutter, end = ui.gutter, top = d(18), bottom = d(190)),
                         horizontalArrangement = Arrangement.spacedBy(d(16)),
@@ -206,7 +211,7 @@ fun SearchScreen(
         }
 
         AnimatedVisibility(
-            visible = state.keyboardVisible,
+            visible = state.keyboardVisible && !ui.phone,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -256,7 +261,7 @@ private fun KeyboardToggle(active: Boolean, onClick: () -> Unit) {
         Icon(
             Icons.Rounded.Keyboard,
             "屏幕键盘",
-            tint = if (active) Color.White else Paper.Primary,
+            tint = if (active) com.hongguotv.nativeapp.ui.theme.inkOnAccent else Paper.Primary,
             modifier = Modifier.size(d(22)),
         )
     }
@@ -280,7 +285,7 @@ private fun SearchField(
             .clip(RoundedCornerShape(d(999)))
             .background(if (focused) Color(0x1FFFFFFF) else Color(0x0DFFFFFF))
             .border(d(1.4f), if (focused) Rouge.Bright else Ink.LineSoft, RoundedCornerShape(d(999)))
-            .padding(horizontal = d(20)),
+            .padding(horizontal = if (ui.phone) 12.dp else d(20)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.Search, null, tint = if (focused) Rouge.Bright else Paper.Tertiary, modifier = Modifier.size(d(20)))
@@ -288,7 +293,7 @@ private fun SearchField(
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) {
                 Text(
-                    "搜索剧名、演员，或输入拼音首字母",
+                    if (ui.phone) "搜索剧名或演员" else "搜索剧名、演员，或输入拼音首字母",
                     style = MaterialTheme.typography.bodyLarge,
                     color = Paper.Tertiary,
                     maxLines = 1,
@@ -490,7 +495,7 @@ private fun KeyboardKey(
             Text(
                 label,
                 style = MaterialTheme.typography.titleSmall,
-                color = if (primary) Color.White else Paper.Primary,
+                color = if (primary) com.hongguotv.nativeapp.ui.theme.inkOnAccent else Paper.Primary,
             )
         }
     }

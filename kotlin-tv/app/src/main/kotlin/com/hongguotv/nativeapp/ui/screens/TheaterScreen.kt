@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hongguotv.nativeapp.ui.screens
 
+import com.hongguotv.nativeapp.ui.theme.inkOnAccent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -148,7 +149,7 @@ fun TheaterScreen(
     }
     val selectedCount = state.selection.count { it.value.isNotBlank() }
 
-    val columns = if (posterColumns in 3..8) posterColumns else if (ui.compact) 5 else 6
+    val columns = if (posterColumns in 3..8) posterColumns else ui.gridColumns()
     // 类型 chip 的稳定落点：切类型后整屏海报全换 id，原焦点节点必然销毁，
     // 与其赌 focusRestorer 能找到邻居，不如把焦点明确交回「刚点的那个类型」。
     val typeFoci = remember(entryFocus) {
@@ -367,13 +368,13 @@ private fun TypeTab(
                 RoundedCornerShape(d(999)),
             )
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = d(24), vertical = d(11)),
+            .padding(horizontal = if (ui.phone) 14.dp else d(24), vertical = d(11)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text,
             style = MaterialTheme.typography.titleSmall,
-            color = if (selected || focused) Color.White else Paper.Secondary,
+            color = when { selected -> inkOnAccent; focused -> Paper.Pure; else -> Paper.Secondary },
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
         )
     }
@@ -450,7 +451,7 @@ private fun FilterPanel(
                     if (selection[group.type].isNullOrBlank()) group.label else "${group.label} · 已选",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (selection[group.type].isNullOrBlank()) Paper.Tertiary else Rouge.Bright,
-                    modifier = Modifier.width(d(92)),
+                    modifier = Modifier.width(if (ui.phone) 68.dp else d(92)),
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(d(8))) {
                     item {

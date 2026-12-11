@@ -53,6 +53,7 @@ import com.hongguotv.nativeapp.ui.theme.Ink
 import com.hongguotv.nativeapp.ui.theme.Paper
 import com.hongguotv.nativeapp.ui.theme.Rouge
 import com.hongguotv.nativeapp.ui.theme.d
+import com.hongguotv.nativeapp.ui.theme.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 
@@ -80,7 +81,7 @@ fun ScriptBootstrapScreen(
 
     AmbientBackground {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = d(72)),
+            modifier = Modifier.fillMaxSize().padding(horizontal = if (ui.phone) d(16) else d(72)),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -124,6 +125,38 @@ private fun BrandMark() {
     }
 }
 
+/** 卡片正文：标题 + 说明 + 连接提示。横屏并排和竖屏纵向两种排布共用。 */
+@Composable
+private fun BootstrapCopy(failed: Boolean, state: ScriptSetupState) {
+    Text(
+        text = if (failed) "数据接口下载失败" else "正在准备数据接口",
+        style = MaterialTheme.typography.headlineSmall,
+        color = Paper.Pure,
+    )
+    Spacer(Modifier.height(d(10)))
+    Text(
+        text = if (failed) {
+            state.error.orEmpty()
+        } else {
+            "红果的数据接口由云端提供，首次启动需要联网下载一次（约 188 KB）。以后数据更新会自动完成，不需要手动操作。"
+        },
+        style = MaterialTheme.typography.bodyMedium,
+        color = Paper.Secondary,
+    )
+    if (!failed) {
+        Spacer(Modifier.height(d(16)))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PulseDots()
+            Spacer(Modifier.width(d(10)))
+            Text(
+                text = "正在连接发布通道…",
+                style = MaterialTheme.typography.labelMedium,
+                color = Gold.Core,
+            )
+        }
+    }
+}
+
 @Composable
 private fun BootstrapCard(
     state: ScriptSetupState,
@@ -153,37 +186,21 @@ private fun BootstrapCard(
                     ),
                 ),
         )
-        Column(Modifier.padding(horizontal = d(40), vertical = d(36))) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.padding(horizontal = if (ui.phone) d(20) else d(40), vertical = if (ui.phone) d(24) else d(36))) {
+            // 手机竖屏：圆环 + 文字并排会把正文挤成一行两三个字的竖排，
+            // 改为「圆环在上、文字在下」的纵向排布。
+            if (ui.phone) {
                 StatusOrb(failed = failed)
-                Spacer(Modifier.width(d(30)))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = if (failed) "数据接口下载失败" else "正在准备数据接口",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = Paper.Pure,
-                    )
-                    Spacer(Modifier.height(d(10)))
-                    Text(
-                        text = if (failed) {
-                            state.error
-                        } else {
-                            "红果的数据接口由云端提供，首次启动需要联网下载一次（约 188 KB）。以后数据更新会自动完成，不需要手动操作。"
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Paper.Secondary,
-                    )
-                    if (!failed) {
-                        Spacer(Modifier.height(d(16)))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            PulseDots()
-                            Spacer(Modifier.width(d(10)))
-                            Text(
-                                text = "正在连接发布通道…",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Gold.Core,
-                            )
-                        }
+                Spacer(Modifier.height(d(18)))
+                Column(Modifier.fillMaxWidth()) {
+                    BootstrapCopy(failed = failed, state = state)
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusOrb(failed = failed)
+                    Spacer(Modifier.width(d(30)))
+                    Column(Modifier.weight(1f)) {
+                        BootstrapCopy(failed = failed, state = state)
                     }
                 }
             }

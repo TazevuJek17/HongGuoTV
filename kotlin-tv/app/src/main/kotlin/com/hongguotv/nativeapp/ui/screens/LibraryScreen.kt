@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hongguotv.nativeapp.ui.screens
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -108,7 +111,7 @@ fun LibraryScreen(
     }
     val current = LibraryTab.entries[tab.coerceIn(0, LibraryTab.entries.lastIndex)]
     // 海报列数与剧场/新剧同口径：设置里 3..8 列优先，否则紧凑屏 5 列、普通屏 6 列。
-    val columns = if (posterColumns in 3..8) posterColumns else if (ui.compact) 5 else 6
+    val columns = if (posterColumns in 3..8) posterColumns else ui.gridColumns()
     // 切分区的加载反馈：与排行榜同款红色流光带。切换瞬间亮一下即消失，本地数据有缓存不等。
     var switching by remember { mutableStateOf(false) }
     LaunchedEffect(tab) {
@@ -213,47 +216,39 @@ fun LibraryScreen(
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Column {
-                            Text("追剧", style = MaterialTheme.typography.displaySmall, color = Paper.Pure, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("追剧", style = MaterialTheme.typography.headlineMedium, color = Paper.Pure, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(d(6)))
                             Text(
-                                "看过 ${history.size} · 收藏 ${favorites.size} · 预约 ${reservations.size} · 按菜单键批量操作",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Paper.Tertiary,
+                                "看过 ${history.size} · 收藏 ${favorites.size} · 预约 ${reservations.size}" + if (ui.phone) "" else " · 按菜单键批量操作",
+                                style = MaterialTheme.typography.bodySmall, color = Paper.Tertiary,
                             )
                         }
-                        Spacer(Modifier.weight(1f))
-                        // 三个分区通用：菜单键唤出「全选 / 删除(N)」。
-                        // 收藏/预约的清空分别走详情页取消预约、toggle 收藏，不复用设置页的清空历史。
-                        if (selectMode && visibleIds.isNotEmpty()) {
-                            TvButton(
-                                if (selectedIds.size == visibleIds.size) "取消全选" else "全选",
-                                {
-                                    selectedIds = if (selectedIds.size == visibleIds.size) {
-                                        emptySet()
-                                    } else {
-                                        visibleIds.toSet()
-                                    }
-                                },
-                                tone = ButtonTone.Ghost,
-                            )
-                            Spacer(Modifier.width(d(10)))
-                            TvButton(
-                                "删除 (${selectedIds.size})",
-                                {
-                                    selectedIds.forEach(removeOne)
-                                    selectedIds = emptySet()
-                                    selectMode = false
-                                },
-                                tone = ButtonTone.Ghost,
-                                enabled = selectedIds.isNotEmpty(),
-                            )
+                        if (ui.phone && visibleIds.isNotEmpty()) {
+                            TvButton(if (selectMode) "完成" else "编辑", {
+                                selectMode = !selectMode
+                                selectedIds = emptySet()
+                            }, tone = ButtonTone.Ghost)
+                        }
+                    }
+                    if (selectMode && visibleIds.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            TvButton(if (selectedIds.size == visibleIds.size) "取消全选" else "全选", {
+                                selectedIds = if (selectedIds.size == visibleIds.size) emptySet() else visibleIds.toSet()
+                            }, tone = ButtonTone.Ghost)
+                            Spacer(Modifier.weight(1f))
+                            TvButton("删除 (${selectedIds.size})", {
+                                selectedIds.forEach(removeOne)
+                                selectedIds = emptySet()
+                                selectMode = false
+                            }, tone = ButtonTone.Ghost, enabled = selectedIds.isNotEmpty())
                         }
                     }
                     Spacer(Modifier.height(d(16)))
                     // 一级分区：三个大胶囊。
-                    Row(horizontalArrangement = Arrangement.spacedBy(d(12))) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(d(12))) {
                         LibraryTab.entries.forEachIndexed { index, item ->
                             SelectChip(
                                 text = "${item.label}  ${

@@ -89,6 +89,7 @@ import com.hongguotv.nativeapp.ui.theme.Ink
 import com.hongguotv.nativeapp.ui.theme.Paper
 import com.hongguotv.nativeapp.ui.theme.Rouge
 import com.hongguotv.nativeapp.ui.theme.d
+import com.hongguotv.nativeapp.ui.theme.inkOnAccent
 import com.hongguotv.nativeapp.ui.theme.ui
 import kotlinx.coroutines.launch
 
@@ -137,6 +138,18 @@ fun DetailScreen(
     onCreatorLoadMoreWorks: () -> Unit = {},
     onReviewLoadMore: () -> Unit = {},
 ) {
+    // 手机竖屏走红果式版式（黑底画面 + 白色内容卡）；电视端继续用下面的横向布局。
+    if (ui.phone) {
+        PortraitDetailScreen(
+            state = state,
+            onBack = onBack,
+            onPlay = onPlay,
+            onFavorite = onFavorite,
+            onReserveToggle = onReserveToggle,
+            reserved = reserved,
+        )
+        return
+    }
     // 出品方 / 剧评弹窗：0 关闭，1 出品方，2 剧评。入口按钮在 hero 内，关掉弹窗要把焦点还给对应按钮。
     val seriesKey = state.detail?.series?.id
     var socialSheet by remember(seriesKey) { mutableIntStateOf(0) }
@@ -519,17 +532,32 @@ private fun DetailHero(
                 if (state.resumeProgress != null) {
                     Spacer(Modifier.height(d(14)))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        ThinProgress(state.resumeProgress, Modifier.width(d(170)), height = d(3))
+                        // 手机竖屏：进度条吃剩余宽度，把文字挤成竖排的根因是这里固定 170dp。
+                        ThinProgress(
+                            state.resumeProgress,
+                            if (ui.phone) Modifier.weight(1f) else Modifier.width(d(170)),
+                            height = d(3),
+                        )
                         Spacer(Modifier.width(d(10)))
                         Text(
                             "上次看到第 ${state.resumeIndex + 1} 集 · ${formatClock(state.resumePosition)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = Paper.Tertiary,
+                            maxLines = 1,
                         )
                     }
                 }
                 Spacer(Modifier.height(d(16)))
-                Row(horizontalArrangement = Arrangement.spacedBy(d(12))) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(d(12)),
+                    // 手机竖屏放不下「继续观看 + 收藏 + 出品方 + 剧评」四个按钮，
+                    // 改成可横向滑动，避免最后一个被挤成只剩边框。
+                    modifier = if (ui.phone) {
+                        Modifier.horizontalScroll(rememberScrollState())
+                    } else {
+                        Modifier
+                    },
+                ) {
                     TvButton(
                         // 待上线剧（那 1 集占位、取流拿不到地址）：主按钮改预约入口，一次点击切换。
                         // 正常可播剧保持原来的播放/续播行为。
@@ -738,7 +766,7 @@ private fun EpisodeSection(
         Spacer(Modifier.height(d(16)))
         Box(Modifier.fillMaxWidth()) {
             val gap = d(10)
-            val columns = if (ui.compact) 8 else 12
+            val columns = if (ui.phone) 6 else if (ui.compact) 8 else 12
             val rows = episodes.take(shown).chunked(columns)
             Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                 rows.forEachIndexed { rowIndex, row ->
@@ -870,14 +898,16 @@ private fun SeasonChip(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (current) {
-            Box(Modifier.size(d(6)).clip(CircleShape).background(Color.White))
+            // 选中季底色是近白，圆点和文字都要压深色。
+            Box(Modifier.size(d(6)).clip(CircleShape).background(inkOnAccent))
             Spacer(Modifier.width(d(8)))
         }
         Text(
             text,
             style = MaterialTheme.typography.labelLarge,
             color = when {
-                current || focused -> Paper.Pure
+                current -> inkOnAccent
+                focused -> Paper.Pure
                 entry.upcoming -> Color(0xFFFFB300)
                 else -> Paper.Secondary
             },

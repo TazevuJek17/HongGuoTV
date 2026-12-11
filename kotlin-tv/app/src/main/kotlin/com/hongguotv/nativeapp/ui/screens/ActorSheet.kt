@@ -121,7 +121,7 @@ fun ActorSheet(
         }
 
         // 触底续页：提前一整行发起，滑到底时数据已经换成下一批。
-        val columns = if (ui.compact) 3 else 5
+        val columns = ui.gridColumns(3, 5)
         LaunchedEffect(grid, state.items.size, state.hasMore) {
             if (state.items.isEmpty() || !state.hasMore) return@LaunchedEffect
             // 阈值至少留一整行：列表不足一行时 size-columns 为负，last 初值 -1 也会满足

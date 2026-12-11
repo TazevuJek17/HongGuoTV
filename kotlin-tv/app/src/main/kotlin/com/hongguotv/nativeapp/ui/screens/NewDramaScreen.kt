@@ -283,7 +283,7 @@ fun NewDramaScreen(
     val c = state.calendar
     val u = state.upcoming
     // 海报列数与剧场/首页同口径：设置里 3..8 列优先，否则紧凑屏 5 列、普通屏 6 列。
-    val columns = if (posterColumns in 3..8) posterColumns else if (ui.compact) 5 else 6
+    val columns = if (posterColumns in 3..8) posterColumns else ui.gridColumns()
 
     // 单一、稳定的滚动容器与焦点锚点——切子标签绝不重建（排行榜同款）。
     val gridState = rememberLazyGridState()

@@ -2,6 +2,7 @@
 package com.hongguotv.nativeapp.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -14,11 +15,12 @@ import androidx.compose.ui.unit.dp
 
 private val MidnightScheme = darkColorScheme(
     primary = Rouge.Core,
-    onPrimary = Color.White,
+    // accent 是近白，压在上面的文字必须用深色，否则白底白字。
+    onPrimary = Ink.Deep,
     primaryContainer = Rouge.Deep,
-    onPrimaryContainer = Color.White,
+    onPrimaryContainer = Ink.Deep,
     secondary = Gold.Core,
-    onSecondary = Color(0xFF211603),
+    onSecondary = Ink.Deep,
     tertiary = Signal.Sky,
     background = Ink.Deep,
     onBackground = Paper.Primary,
@@ -28,8 +30,8 @@ private val MidnightScheme = darkColorScheme(
     onSurfaceVariant = Paper.Secondary,
     outline = Ink.Line,
     outlineVariant = Ink.SurfaceTop,
-    error = Rouge.Core,
-    onError = Color.White,
+    error = Signal.Amber,
+    onError = Ink.Deep,
     scrim = Color.Black,
 )
 
@@ -48,22 +50,30 @@ fun HongguoTheme(
     val heightDp = configuration.screenHeightDp.toFloat()
     // 系统字体缩放一并计入，避免大字号辅助模式下布局溢出。
     val fontScale = configuration.fontScale
-    val rawScale = minOf(widthDp / 1280f, heightDp / 720f).coerceIn(0.62f, 2.6f) * fontScale.coerceIn(0.85f, 1.3f) * userScale
-    val metrics = remember(rawScale, widthDp) {
-        UiMetrics(scale = rawScale, compact = widthDp < 1000f)
+    // 手机竖屏：宽度 < 600dp。缩放基准从 1280×720（TV 设计稿）换成 411dp（手机逻辑宽度），
+    // 否则 360dp 屏算出的系数 0.28 会被下限钳到 0.62，字小、留白大，整屏都是电视的呼吸感。
+    val phone = widthDp < 600f
+    val rawScale = if (phone) {
+        userScale // Native dp/sp on phones; Compose applies system font scaling once.
+    } else {
+        minOf(widthDp / 1280f, heightDp / 720f).coerceIn(0.62f, 2.6f) * fontScale.coerceIn(0.85f, 1.3f) * userScale
+    }
+    val metrics = remember(rawScale, widthDp, phone) {
+        UiMetrics(scale = rawScale, compact = widthDp < 1000f, phone = phone)
     }
     val typography = remember(metrics.scale) { hongguoTypography(metrics.scale) }
     val shapes = remember(metrics.scale) {
         Shapes(
-            extraSmall = RoundedCornerShape(6.dp * metrics.scale),
+            extraSmall = RoundedCornerShape(8.dp * metrics.scale),
             small = RoundedCornerShape(10.dp * metrics.scale),
             medium = RoundedCornerShape(16.dp * metrics.scale),
-            large = RoundedCornerShape(22.dp * metrics.scale),
-            extraLarge = RoundedCornerShape(30.dp * metrics.scale),
+            large = RoundedCornerShape(24.dp * metrics.scale),
+            extraLarge = RoundedCornerShape(32.dp * metrics.scale),
         )
     }
     CompositionLocalProvider(
         LocalUiMetrics provides metrics,
+        LocalContentColor provides Paper.Primary,
     ) {
         MaterialTheme(colorScheme = MidnightScheme, typography = typography, shapes = shapes, content = content)
     }

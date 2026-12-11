@@ -76,6 +76,7 @@ import com.hongguotv.nativeapp.ui.theme.Paper
 import com.hongguotv.nativeapp.ui.theme.Rouge
 import com.hongguotv.nativeapp.ui.theme.Signal
 import com.hongguotv.nativeapp.ui.theme.d
+import com.hongguotv.nativeapp.ui.theme.inkOnAccent
 import com.hongguotv.nativeapp.ui.theme.ui
 
 /**
@@ -265,8 +266,9 @@ fun TvButton(
     )
     val shape = RoundedCornerShape(d(999))
     val (fill, contentColor) = when (tone) {
-        ButtonTone.Primary -> Brush.horizontalGradient(listOf(Rouge.Bright, Rouge.Core, Rouge.Deep)) to Color.White
-        ButtonTone.Gold -> Brush.horizontalGradient(listOf(Gold.Bright, Gold.Core, Gold.Deep)) to Color(0xFF241704)
+        // accent 换成近白后，主按钮是浅色底，文字必须压深色（原先是白色，会白底白字看不见）。
+        ButtonTone.Primary -> Brush.horizontalGradient(listOf(Rouge.Bright, Rouge.Core, Rouge.Deep)) to inkOnAccent
+        ButtonTone.Gold -> Brush.horizontalGradient(listOf(Gold.Bright, Gold.Core, Gold.Deep)) to inkOnAccent
         ButtonTone.Ghost -> Brush.horizontalGradient(listOf(Color(0x26FFFFFF), Color(0x14FFFFFF))) to Paper.Primary
         ButtonTone.Quiet -> Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent)) to Paper.Secondary
     }
@@ -316,7 +318,8 @@ fun TvButton(
                 enabled = enabled,
                 onClick = onClick,
             )
-            .padding(horizontal = d(26), vertical = d(13)),
+            // 手机竖屏按钮行要并排放三个按钮，横向内边距收紧一档，否则第三个被挤出屏幕。
+            .padding(horizontal = if (ui.phone) d(18) else d(26), vertical = if (ui.phone) d(11) else d(13)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {

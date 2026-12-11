@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hongguotv.nativeapp.ui.screens
 
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
@@ -84,6 +85,10 @@ fun RankingScreen(
     /** 焦点回到顶栏时递增：把列表滚回顶部初始位置。 */
     returnToTopTick: Int = 0,
 ) {
+    if (ui.phone) {
+        PhoneRankingScreen(state, onKind, onBoard, onActorRank, onDetail, onLoadMore, onRetry, modifier)
+        return
+    }
     val listState = rememberLazyListState()
     // 无限滚动：订阅布局信息而不是用 derivedStateOf 当 key——
     // 之前列表长度不变时状态变化不会重启副作用，滚到底也不会再补页。
@@ -441,7 +446,7 @@ private fun RankRow(
                     series.title,
                     style = MaterialTheme.typography.titleSmall,
                     color = if (focused) Paper.Pure else Paper.Primary,
-                    maxLines = 1,
+                    maxLines = if (ui.phone) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(d(5)))
@@ -455,8 +460,12 @@ private fun RankRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (ui.phone && !heat.isNullOrBlank()) {
+                    Spacer(Modifier.height(5.dp))
+                    Text(heat, style = MaterialTheme.typography.labelSmall, color = Paper.Secondary, maxLines = 1)
+                }
             }
-            if (!heat.isNullOrBlank()) {
+            if (!ui.phone && !heat.isNullOrBlank()) {
                 Text(heat, style = MaterialTheme.typography.labelSmall, color = Gold.Core.copy(0.85f))
             }
         }
@@ -563,5 +572,63 @@ private fun ActorRankChip(onClick: () -> Unit, upFocus: FocusRequester?) {
                 maxLines = 1,
             )
         }
+    }
+}
+
+
+@Composable
+private fun PhoneRankingScreen(
+    state: RankingState,
+    onKind: (RankKind) -> Unit,
+    onBoard: (RankBoard) -> Unit,
+    onActorRank: () -> Unit,
+    onDetail: (Series) -> Unit,
+    onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier,
+) {
+    val list = rememberLazyListState()
+    LaunchedEffect(state.kind, state.board) { list.scrollToItem(0) }
+    LaunchedEffect(list, state.hasMore, state.items.size, state.loadingMore) {
+        if (!state.hasMore || state.loadingMore) return@LaunchedEffect
+        snapshotFlow {
+            val info = list.layoutInfo
+            state.items.isNotEmpty() && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 4
+        }.collect { if (it) onLoadMore() }
+    }
+    LazyColumn(
+        modifier.fillMaxSize(), state = list,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 84.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Text("排行榜", style = MaterialTheme.typography.headlineMedium, color = Paper.Primary, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text(state.updatedText.ifBlank { state.kind.sourceText }, style = MaterialTheme.typography.bodySmall, color = Paper.Tertiary, maxLines = 2)
+        }
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(RankKind.entries.size) { index ->
+                    val kind = RankKind.entries[index]
+                    SelectChip(kind.label, state.kind == kind, { onKind(kind) })
+                }
+                item { SelectChip("演员榜", false, onActorRank) }
+            }
+        }
+        if (state.kind.availableBoards.size > 1) item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val boards = RankBoard.entries.filter { it in state.kind.availableBoards }
+                items(boards.size) { index ->
+                    val board = boards[index]
+                    SelectChip(board.label, state.board == board, { onBoard(board) })
+                }
+            }
+        }
+        if (state.loading && state.items.isEmpty()) item { LoadingState(Modifier.height(200.dp), label = "正在加载榜单") }
+        if (state.error != null && state.items.isEmpty()) item { ErrorState(state.error, onRetry) }
+        itemsIndexed(state.items, key = { _, series -> series.id }) { index, series ->
+            RankRow(series, index + 1, state.heat[series.id]?.takeIf { it.isNotBlank() } ?: series.heat, { onDetail(series) }, Modifier.fillMaxWidth())
+        }
+        if (state.loadingMore) item { Text("正在加载更多…", color = Paper.Tertiary, style = MaterialTheme.typography.bodySmall) }
     }
 }

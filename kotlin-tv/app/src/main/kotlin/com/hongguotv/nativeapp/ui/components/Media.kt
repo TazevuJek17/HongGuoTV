@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hongguotv.nativeapp.ui.components
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -207,9 +208,10 @@ fun PosterCard(
             Column(Modifier.padding(horizontal = d(2))) {
                 Text(
                     series.title,
+                    modifier = if (ui.phone) Modifier.heightIn(min = 38.dp) else Modifier,
                     style = MaterialTheme.typography.titleSmall,
                     color = if (focused) Paper.Pure else Paper.Primary,
-                    maxLines = 1,
+                    maxLines = if (ui.phone) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 val line = subtitle ?: series.tags.takeIf { it.isNotBlank() }
@@ -288,6 +290,10 @@ fun HeroBanner(
     /** 仅「立即播放」按钮开启：获焦时叠加金色跑马灯描边；收藏/详情按钮保持普通焦点态。 */
     heroEmphasis: Boolean = false,
 ) {
+    if (ui.phone) {
+        PhoneHeroBanner(series, meta, resumeLabel, onPlay, onDetail, modifier)
+        return
+    }
     val breathe = rememberInfiniteTransition(label = "hero")
     val zoom by breathe.animateFloat(
         initialValue = 1f,
@@ -337,8 +343,10 @@ fun HeroBanner(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .fillMaxWidth(0.62f)
-                .padding(start = ui.gutter, bottom = d(62), end = d(20)),
+                // 0.62 是按电视大屏留白定的；手机上宽度只剩 248dp，
+                // 三个按钮放不下，文字会被压成省略号，这里放宽到 0.94。
+                .fillMaxWidth(if (ui.phone) 0.94f else 0.62f)
+                .padding(start = ui.gutter, bottom = if (ui.phone) d(44) else d(62), end = if (ui.phone) d(14) else d(20)),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(

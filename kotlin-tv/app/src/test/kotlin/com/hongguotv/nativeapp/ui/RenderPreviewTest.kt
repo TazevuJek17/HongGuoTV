@@ -61,7 +61,7 @@ import java.io.FileOutputStream
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w1280dp-h720dp-mdpi")
+@Config(sdk = [34], qualifiers = "w400dp-h860dp-mdpi")
 class RenderPreviewTest {
 
     @get:Rule
@@ -337,8 +337,9 @@ class RenderPreviewTest {
     }
 
     private fun capture(name: String) {
-        val width = 1280
-        val height = 720
+        // 手机竖屏：400×860dp 与 @Config 的 qualifiers 保持一致，mdpi 下 1dp = 1px。
+        val width = 400
+        val height = 860
         val decor = compose.activity.window.decorView
         decor.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
@@ -348,9 +349,9 @@ class RenderPreviewTest {
 
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         decor.draw(Canvas(bitmap))
-        val file = File("/workspace/preview/shots/$name.png").apply { parentFile?.mkdirs() }
+        val file = File("build/preview-shots/$name.png").apply { parentFile?.mkdirs() }
         FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        println("WROTE $file ${bitmap.width}x${bitmap.height}")
+        println("WROTE ${file.absolutePath} ${bitmap.width}x${bitmap.height}")
     }
 }
 

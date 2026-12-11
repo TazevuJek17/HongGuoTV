@@ -217,7 +217,9 @@ fun HomeScreen(
                           Modifier
                               .fillMaxWidth()
                               // 高度写死：切换海报时容器尺寸不变，LazyColumn 不会重排，画面就不会上下跳。
-                              .height(d(452))
+                              // 手机竖屏 400：原 452 是按 1280×720 电视稿定的，手机上一屏放不下片单；
+                              // 再矮（330）会让 hero 内部内容向上溢出顶到导航栏。
+                              .height(if (ui.phone) 260.dp else d(452))
                               .onFocusChanged { focus ->
                                   heroFocused = focus.hasFocus
                                   // 焦点真正离开 Hero 焦点组（如下移进片单）时，才恢复默认
@@ -362,7 +364,7 @@ fun HomeScreen(
                                 onDetail = { onDetail(series) },
                                 onFavorite = { onFavorite(series) },
                                 isFavorite = series.id in favoriteIds,
-                                height = d(452),
+                                height = if (ui.phone) d(400) else d(452),
                                 imageScale = heroZoom,
                                 // hero 自己有一次整幅淡入，图片再叠一层 260ms crossfade 会变成双重淡入，
                                 // 切换瞬间先暗一下再亮起来，看着像闪。这里交给 Crossfade 统一处理。
@@ -600,7 +602,7 @@ private fun ShelfBlock(
 @Composable
 @androidx.compose.runtime.ReadOnlyComposable
 private fun shelfCardWidth(columns: Int, availableWidth: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp {
-    val effective = if (columns in 3..8) columns else if (ui.compact) 5 else 6
+    val effective = if (columns in 3..8) columns else ui.gridColumns()
     val gap = d(16)
     return (availableWidth - ui.gutter * 2 - gap * (effective - 1)) / effective
 }

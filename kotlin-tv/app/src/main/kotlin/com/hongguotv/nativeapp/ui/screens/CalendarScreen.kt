@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hongguotv.nativeapp.ui.screens
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.PaddingValues
+import com.hongguotv.nativeapp.ui.theme.ui
+import com.hongguotv.nativeapp.ui.theme.inkOnAccent
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -159,6 +165,28 @@ internal fun DateScroller(
     onSelectIndex: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (ui.phone) {
+        val scroll = rememberLazyListState()
+        LaunchedEffect(centerIndex, windowStart) {
+            scroll.animateScrollToItem((centerIndex - windowStart).coerceIn(0, days.lastIndex.coerceAtLeast(0)))
+        }
+        LazyRow(
+            state = scroll,
+            modifier = modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            item { SolidTriangle(true, canGoPrev) { onSelectIndex(centerIndex - 1) } }
+            items(days.size) { index ->
+                DateCell(days[index], windowStart + index == centerIndex, false) {
+                    onSelectIndex(windowStart + index)
+                }
+            }
+            item { SolidTriangle(false, canGoNext) { onSelectIndex(centerIndex + 1) } }
+        }
+        return
+    }
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
 
@@ -238,7 +266,7 @@ private fun DateCell(
 
     Column(
         Modifier
-            .width(d(76))
+            .width(if (ui.phone) 76.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f) else d(76))
             .graphicsLayer { scaleX = scale; scaleY = scale; alpha = dimAlpha }
             .shadow(
                 elevation = if (selected) d(14) else d(0),
@@ -257,15 +285,16 @@ private fun DateCell(
     ) {
         Text(
             monthDay,
+            maxLines = 1,
             style = MaterialTheme.typography.titleMedium,
-            color = if (selected) Paper.Pure else Paper.Secondary,
+            color = if (selected) inkOnAccent else Paper.Secondary,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
         )
         Spacer(Modifier.height(d(4)))
         Text(
             week,
             style = MaterialTheme.typography.labelSmall,
-            color = if (selected) Paper.Pure else Paper.Tertiary,
+            color = if (selected) inkOnAccent else Paper.Tertiary,
         )
     }
 }

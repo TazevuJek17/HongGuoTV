@@ -134,7 +134,7 @@ fun CreatorSheet(
             }
         }
         // 触底续页：提前一整行发起，滑到底时下一批已就位；和演员弹窗一样无限滑，不再点「加载更多」。
-        val columns = if (ui.compact) 4 else 6
+        val columns = ui.gridColumns(4, 6)
         LaunchedEffect(grid, state.works.size, state.hasMore) {
             if (state.works.isEmpty() || !state.hasMore) return@LaunchedEffect
             // 阈值至少留一整行：列表不足一行时 size-columns 为负会反复触发续页。

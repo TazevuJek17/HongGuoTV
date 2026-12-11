@@ -105,7 +105,28 @@ class ComposeActivity : ComponentActivity() {
         if (hasFocus) applyFullscreen()
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // 竖屏 ↔ 横屏切换后重新决定系统栏去留（Manifest 声明了 configChanges，不会重建 Activity）。
+        applyFullscreen()
+    }
+
+    /**
+     * 手机竖屏保留状态栏/导航栏，内容自动避让；电视与手机横屏全屏仍然沉浸。
+     *
+     * 原来无条件隐藏系统栏是电视的设定——手机没有状态栏会看不到时间电量，
+     * 也不符合手机应用的常规形态。横屏即全屏播放场景，继续保持沉浸。
+     */
     private fun applyFullscreen() {
+        val phone = resources.configuration.smallestScreenWidthDp < 600
+        val landscape = resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        if (phone && !landscape) {
+            WindowCompat.setDecorFitsSystemWindows(window, true)
+            WindowInsetsControllerCompat(window, window.decorView)
+                .show(WindowInsetsCompat.Type.systemBars())
+            return
+        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())

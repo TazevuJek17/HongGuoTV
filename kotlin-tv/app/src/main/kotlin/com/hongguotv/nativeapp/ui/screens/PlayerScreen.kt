@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hongguotv.nativeapp.ui.screens
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -156,12 +158,140 @@ import androidx.compose.runtime.rememberCoroutineScope
 private const val CATEGORY_FILL_DELAY_MS = 300L
 
 @UnstableApi
+/**
+ * 播放页入口：按屏幕方向分发。
+ *
+ * - 竖屏（手机常态）：走 [PortraitPlayerScreen]，上半屏画面 + 下半屏信息，
+ *   交互对齐手机版哔哩哔哩（单击显隐控制层、双击播放暂停、横滑进度、竖滑亮度音量）。
+ * - 横屏（点全屏后）：走 [LandscapePlayerScreen]，即原有的电视版播放器，
+ *   保留双播放器无缝连播、旋转、清晰度、倍速、弹幕等完整能力。
+ */
 @Composable
 fun PlayerScreen(
     session: PlayerSession,
     settings: SettingsSnapshot,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    clock: String = "",
+    startupCandidates: List<com.hongguotv.core.Series> = emptyList(),
+    startupIndex: Int = 0,
+    onSwitchSeries: (Int) -> Unit = {},
+    onPreloadNeighbors: (List<com.hongguotv.core.Series>) -> Unit = {},
+    onSeriesSwiped: (String) -> Unit = {},
+    onLoadCategory: suspend (StartupCategory) -> List<com.hongguotv.core.Series> = { emptyList() },
+    onLoadCategoryFirst: suspend (StartupCategory, String?) -> com.hongguotv.core.Series? = { _, _ -> null },
+    poolForCategory: (StartupCategory) -> List<com.hongguotv.core.Series> = { emptyList() },
+    onLoadMoreCategory: (StartupCategory) -> Unit = {},
+    sleepState: com.hongguotv.nativeapp.ui.data.SleepTimerUiState = com.hongguotv.nativeapp.ui.data.SleepTimerUiState(),
+    onSetSleep: (com.hongguotv.nativeapp.ui.data.SleepMode, Int, com.hongguotv.nativeapp.ui.data.SleepAction) -> Unit = { _, _, _ -> },
+    onSleepAction: (com.hongguotv.nativeapp.ui.data.SleepAction) -> Unit = {},
+    onCancelSleep: () -> Unit = {},
+    onEpisodeAdvanced: () -> Unit = {},
+    onStartupReserve: (Boolean) -> Unit = {},
+    onToggleNextSeasonReserve: (com.hongguotv.core.Series, String, String) -> Unit = { _, _, _ -> },
+    isSeriesReserved: (String) -> Boolean = { false },
+) {
+    // 全屏态用显式状态机管理，而不是靠读 LocalConfiguration.orientation：
+    // 声明了 configChanges 的 Activity 在部分 ROM 上配置更新与重组有时序差，
+    // 会出现「点了全屏但界面还停在竖屏」。这里点了就切，切完再转屏幕方向。
+    var fullscreen by rememberSaveable { mutableStateOf(false) }
+    val hostContext = androidx.compose.ui.platform.LocalContext.current
+    val hostActivity = remember(hostContext) {
+        generateSequence<android.content.Context>(hostContext) {
+            (it as? android.content.ContextWrapper)?.baseContext
+        }.filterIsInstance<android.app.Activity>().firstOrNull()
+    }
+    // 离开播放页（无论当前是竖屏还是横屏全屏）都把方向复位成竖屏，
+    // 否则从横屏全屏按返回，列表页会横着出来。
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            hostActivity?.requestedOrientation =
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+    }
+    val isPhoneLayout = hostContext.resources.configuration.smallestScreenWidthDp < 600
+    if (!isPhoneLayout) {
+        // 电视/盒子：始终横屏电视版，没有竖屏形态。
+        LandscapePlayerScreen(
+            session = session,
+            settings = settings,
+            onBack = onBack,
+            modifier = modifier,
+            clock = clock,
+            startupCandidates = startupCandidates,
+            startupIndex = startupIndex,
+            onSwitchSeries = onSwitchSeries,
+            onPreloadNeighbors = onPreloadNeighbors,
+            onSeriesSwiped = onSeriesSwiped,
+            onLoadCategory = onLoadCategory,
+            onLoadCategoryFirst = onLoadCategoryFirst,
+            poolForCategory = poolForCategory,
+            onLoadMoreCategory = onLoadMoreCategory,
+            sleepState = sleepState,
+            onSetSleep = onSetSleep,
+            onSleepAction = onSleepAction,
+            onCancelSleep = onCancelSleep,
+            onEpisodeAdvanced = onEpisodeAdvanced,
+            onStartupReserve = onStartupReserve,
+            onToggleNextSeasonReserve = onToggleNextSeasonReserve,
+            isSeriesReserved = isSeriesReserved,
+        )
+    } else if (!fullscreen) {
+        PortraitPlayerScreen(
+            session = session,
+            onBack = onBack,
+            modifier = modifier,
+            onEnterFullscreen = {
+                fullscreen = true
+                hostActivity?.requestedOrientation =
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            },
+        )
+    } else {
+        val exitFullscreen: () -> Unit = {
+            fullscreen = false
+            hostActivity?.requestedOrientation =
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+        LandscapePlayerScreen(
+            session = session,
+            settings = settings,
+            // 横屏全屏态按返回：先退回竖屏播放页（哔哩哔哩的行为），再按一次才离开播放页。
+            onBack = exitFullscreen,
+            modifier = modifier,
+            // 控制层顶部的返回键强制显示，跟着控制条一起显隐
+            forceShowBack = true,
+            clock = clock,
+            startupCandidates = startupCandidates,
+            startupIndex = startupIndex,
+            onSwitchSeries = onSwitchSeries,
+            onPreloadNeighbors = onPreloadNeighbors,
+            onSeriesSwiped = onSeriesSwiped,
+            onLoadCategory = onLoadCategory,
+            onLoadCategoryFirst = onLoadCategoryFirst,
+            poolForCategory = poolForCategory,
+            onLoadMoreCategory = onLoadMoreCategory,
+            sleepState = sleepState,
+            onSetSleep = onSetSleep,
+            onSleepAction = onSleepAction,
+            onCancelSleep = onCancelSleep,
+            onEpisodeAdvanced = onEpisodeAdvanced,
+            onStartupReserve = onStartupReserve,
+            onToggleNextSeasonReserve = onToggleNextSeasonReserve,
+            isSeriesReserved = isSeriesReserved,
+        )
+    }
+}
+
+/** 原电视版播放器（横屏全屏使用）。 */
+@Composable
+internal fun LandscapePlayerScreen(
+    session: PlayerSession,
+    settings: SettingsSnapshot,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** 手机全屏态：强制在控制层顶部显示返回键（退出全屏的唯一显式入口）。 */
+    forceShowBack: Boolean = false,
     clock: String = "",
     /** 启动自动播放的候选剧；非空表示处于「选剧第一层」。手动点剧进来为空，行为与原来一致。 */
     startupCandidates: List<com.hongguotv.core.Series> = emptyList(),
@@ -272,6 +402,7 @@ fun PlayerScreen(
     var enterCapsuleVisible by remember { mutableStateOf(false) }
     var episodesOpen by remember { mutableStateOf(false) }
     var seekHint by remember { mutableStateOf<String?>(null) }
+    var fullscreenSeekPreview by remember(session) { mutableStateOf<Long?>(null) }
     var hintToken by remember { mutableIntStateOf(0) }
     var hintDuration by remember { mutableLongStateOf(900L) }
     // 时间码显示模式：true 显示「-剩余时长」，false 显示「已播时长」。
@@ -589,6 +720,15 @@ fun PlayerScreen(
 
     // 返回键分层：先关浮层，再收控制层；启动选剧模式下收完控制层后「先回到第一层导览」，
     // 第一层再按返回才真正退出。之前收完控制层直接 onBack()，用户想回选剧界面却一脚踹回首页。
+    // 手机横屏时返回键要退回竖屏；BackHandler 的 lambda 不是 @Composable 上下文，
+    // 所以在这里先把宿主 Activity 解析好，闭包里直接用。
+    val hostActivity = remember(context) {
+        generateSequence<android.content.Context>(context) {
+            (it as? android.content.ContextWrapper)?.baseContext
+        }.filterIsInstance<android.app.Activity>().firstOrNull()
+    }
+    // ui 是 @Composable 属性，同样不能进 BackHandler 的闭包。
+    val isPhoneLayout = ui.phone
     BackHandler {
         when {
             session.seasonReservePrompt != null -> session.clearSeasonReservePrompt()
@@ -598,12 +738,14 @@ fun PlayerScreen(
             qualityDialog -> qualityDialog = false
             speedDialog -> speedDialog = false
             frameDialog -> frameDialog = false
+            forceShowBack -> onBack()
             controlsVisible -> controlsVisible = false
             // 第二层（纯播放/控制层已收起）按返回：先回到第一层选剧导览，不退出播放。
             !introLayer && startupCandidates.isNotEmpty() -> {
                 introLayer = true
                 controlsVisible = false
             }
+            // 手机横屏全屏态下，onBack 已由外层包装成「退回竖屏播放页」，这里直接调用即可。
             else -> onBack()
         }
     }
@@ -822,9 +964,19 @@ fun PlayerScreen(
                         onTap = {
                             // 第一层导览可见时：轻点等同确定键，收起导览层进入纯播放；不弹出控制层。
                             // 与遥控器 KEYCODE_DPAD_CENTER 在第一层的行为保持一致。
-                            // 控制层/错误弹窗已让导览隐藏时走 poke()，避免误关 introLayer。
+                            // 控制层/错误弹窗已让导览隐藏时走下面的显示/收起分支，避免误关 introLayer。
                             if (introLayer && !controlsVisible && session.error == null) {
                                 introLayer = false
+                                interaction++
+                            } else if (
+                                controlsVisible &&
+                                !episodesOpen && !danmakuOpen && !sleepOpen &&
+                                !qualityDialog && !speedDialog && !frameDialog &&
+                                session.error == null
+                            ) {
+                                // 手机上进度条弹出后再点一次画面应当收起（原逻辑只会 poke 显示，回不去）。
+                                // 内联面板/弹窗开着时交给它们自己处理，不在这里收控制层。
+                                controlsVisible = false
                                 interaction++
                             } else {
                                 poke()
@@ -843,6 +995,22 @@ fun PlayerScreen(
                         },
                     )
                 }
+                .fullscreenSeekGesture(
+                    enabled = forceShowBack && !introLayer && session.duration > 0 &&
+                        !episodesOpen && !danmakuOpen && !sleepOpen &&
+                        !qualityDialog && !speedDialog && !frameDialog && session.error == null,
+                    playbackKey = Triple(session, session.series.id, session.index),
+                    position = { session.position },
+                    duration = { session.duration },
+                    onPreview = { fullscreenSeekPreview = it },
+                    onSeek = { target ->
+                        session.seekTo(target)
+                        seekHint = "${formatSeconds(target)} / ${formatSeconds(session.duration)}"
+                        hintDuration = 900L
+                        hintToken++
+                        interaction++
+                    },
+                )
                 // 第一层触摸滑动：手机/触屏上下滑切剧、左右滑切剧种。
                 // 与遥控器方向语义一致：下滑=下一部、上滑=上一部、右滑=下个剧种、左滑=上个剧种。
                 // key 绑定导览层可见条件（与 AnimatedVisibility 完全一致）：控制层弹出、错误弹窗、
@@ -1185,7 +1353,23 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // 屏幕返回箭头按设置显隐；剧名已下移到进度条上方（见底部控制区），顶部只留返回键。
-                    if (settings.showScreenBack) {
+                    // 手机全屏态无条件显示（forceShowBack）：它是退回竖屏页的唯一显式入口，
+                    // 且与控制条同显隐——控制条收起时它也一起消失。
+                    if (forceShowBack) {
+                        Spacer(Modifier.weight(1f))
+                        androidx.compose.material3.Button(
+                            onClick = onBack,
+                            modifier = Modifier.height(48.dp),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = Color.Black.copy(alpha = 0.7f), contentColor = Paper.Primary,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                        ) {
+                            Icon(Icons.Rounded.ArrowBackIosNew, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("返回竖屏", fontSize = 14.sp)
+                        }
+                    } else if (settings.showScreenBack) {
                         CircleAction(Icons.Rounded.ArrowBackIosNew, "返回", d(44)) { onBack() }
                     }
                 }
@@ -1258,7 +1442,7 @@ fun PlayerScreen(
                         Spacer(Modifier.width(d(16)))
                         Box(Modifier.weight(1f)) {
                             SeekBar(
-                                position = session.position,
+                                position = fullscreenSeekPreview ?: session.position,
                                 duration = session.duration,
                                 playing = session.playing,
                                 showRemaining = showRemaining,
@@ -1267,6 +1451,12 @@ fun PlayerScreen(
                                 onSeekBy = { seek(it, if (it > 0) "快进 10 秒" else "快退 10 秒") },
                                 onInteract = { poke() },
                             )
+                        }
+                        // 手机全屏态：进度条右侧挂一个「退出全屏」。
+                        // 放在这一行是因为它和控制条同层同显隐，不会被画面层盖住。
+                        if (forceShowBack) {
+                            Spacer(Modifier.width(d(14)))
+                            IconChip(Icons.Rounded.ArrowBackIosNew, "退出全屏") { onBack() }
                         }
                     }
                     Spacer(Modifier.height(d(14)))
@@ -1479,7 +1669,7 @@ fun PlayerScreen(
             )
         }
 
-        seekHint?.let { hint ->
+        (fullscreenSeekPreview?.let { "${formatSeconds(it)} / ${formatSeconds(session.duration)}" } ?: seekHint)?.let { hint ->
             // 快进/快退浮层：独立于控制层，控制层收起时照样居中显示纯文字提示。
             Column(
                 Modifier
@@ -1551,9 +1741,13 @@ fun PlayerScreen(
             }
         }
 
+        if (danmakuOpen && forceShowBack) {
+            PhoneDanmakuSettings(session) { danmakuOpen = false }
+        }
+
         // 弹幕设置面板：盖在画面上，调完即生效、不离开播放页。
         // 每行左右键直接调档（遥控器最省事），确定键等于「加一档」。
-        if (danmakuOpen) {
+        if (danmakuOpen && !forceShowBack) {
             Box(
                 Modifier
                     .fillMaxSize()

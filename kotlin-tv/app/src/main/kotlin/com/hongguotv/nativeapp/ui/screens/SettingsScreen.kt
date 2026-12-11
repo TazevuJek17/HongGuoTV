@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hongguotv.nativeapp.ui.screens
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.PaddingValues
+import com.hongguotv.nativeapp.ui.theme.inkOnAccent
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import android.content.Context
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -253,7 +258,66 @@ fun SettingsScreen(
     val sections = SettingsSection.entries
     val railScroll = rememberScrollState()
 
-    Row(modifier.fillMaxSize()) {
+    val panelContent: LazyListScope.() -> Unit = {
+        when (section) {
+                    SettingsSection.PLAYBACK -> playbackPanel(snapshot, vm) { choice = it }
+                    SettingsSection.DANMAKU -> danmakuPanel(snapshot, vm, { choice = it }, { blockEditor = true }, { confirm = it })
+                    SettingsSection.APPEARANCE -> appearancePanel(snapshot, vm, { choice = it }) { slider = it }
+                    SettingsSection.CONTROL -> controlPanel(snapshot, vm) { choice = it }
+                    SettingsSection.LAYOUT -> layoutPanel(
+                        snapshot = snapshot,
+                        navLayout = navLayout,
+                        vm = vm,
+                        onChoice = { choice = it },
+                        grabbedKey = grabbedKey,
+                        orderRequesters = orderRequesters,
+                        onGrab = { key, fromIndex ->
+                            grabbedKey = key
+                            // 抓起瞬间记下原始位置，返回键据此放回原位。
+                            if (key != null) grabOriginIndex = fromIndex
+                        },
+                        onMove = { key, delta, toIndex ->
+                            vm.moveNavKey(key, delta)
+                            grabFocusIndex = toIndex
+                        },
+                        shortcutReturnFocus = shortcutReturnFocus,
+                        shortcutRequesters = shortcutRequesters,
+                        onPickShortcut = { shortcutPicker = true },
+                        onRename = { shortcutRename = it },
+                        onShortcutChanged = { shortcutFocusTick++ },
+                    )
+                    SettingsSection.NETWORK -> networkPanel(
+                        apiStatus = apiStatus,
+                        script = scriptUpdate,
+                        snapshot = snapshot,
+                        vm = vm,
+                        onApiStatus = onApiStatus,
+                        onChoice = { choice = it },
+                        onCustomDns = { customDns = true },
+                    )
+                    SettingsSection.DATA -> dataPanel(vm, { confirm = it }, { message = it }, { diagnosticsText = PlaybackDiagnostics.readAll(); showPlaybackDiagnostics = true })
+                    SettingsSection.ABOUT -> aboutPanel(versionName, vm, { showSoftwareInfo = true }) { showComponents = true }
+                }
+    }
+    if (ui.phone) {
+        Column(modifier.fillMaxSize().padding(start = ui.gutter, end = ui.gutter, top = d(82))) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val phoneSections = sections.filter { it != SettingsSection.CONTROL && it != SettingsSection.LAYOUT }
+                items(phoneSections.size) { index ->
+                    val item = phoneSections[index]
+                    com.hongguotv.nativeapp.ui.components.SelectChip(
+                        text = item.label, selected = section == item, onClick = { section = item },
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) { panelContent() }
+        }
+    } else Row(modifier.fillMaxSize()) {
         // 左侧分类导轨：标题区固定不滚，只有下方分类列表可滚。
         // 界面缩放放大（userScale 可达 200%）时分类项总高超屏，滚动容器会在焦点项
         // 移出视口时自动 bringIntoView，上下键照常遍历、光标所在项始终可见；
@@ -328,45 +392,7 @@ fun SettingsScreen(
             )
             Spacer(Modifier.height(d(16)))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(d(8))) {
-                when (section) {
-                    SettingsSection.PLAYBACK -> playbackPanel(snapshot, vm) { choice = it }
-                    SettingsSection.DANMAKU -> danmakuPanel(snapshot, vm, { choice = it }, { blockEditor = true }, { confirm = it })
-                    SettingsSection.APPEARANCE -> appearancePanel(snapshot, vm, { choice = it }) { slider = it }
-                    SettingsSection.CONTROL -> controlPanel(snapshot, vm) { choice = it }
-                    SettingsSection.LAYOUT -> layoutPanel(
-                        snapshot = snapshot,
-                        navLayout = navLayout,
-                        vm = vm,
-                        onChoice = { choice = it },
-                        grabbedKey = grabbedKey,
-                        orderRequesters = orderRequesters,
-                        onGrab = { key, fromIndex ->
-                            grabbedKey = key
-                            // 抓起瞬间记下原始位置，返回键据此放回原位。
-                            if (key != null) grabOriginIndex = fromIndex
-                        },
-                        onMove = { key, delta, toIndex ->
-                            vm.moveNavKey(key, delta)
-                            grabFocusIndex = toIndex
-                        },
-                        shortcutReturnFocus = shortcutReturnFocus,
-                        shortcutRequesters = shortcutRequesters,
-                        onPickShortcut = { shortcutPicker = true },
-                        onRename = { shortcutRename = it },
-                        onShortcutChanged = { shortcutFocusTick++ },
-                    )
-                    SettingsSection.NETWORK -> networkPanel(
-                        apiStatus = apiStatus,
-                        script = scriptUpdate,
-                        snapshot = snapshot,
-                        vm = vm,
-                        onApiStatus = onApiStatus,
-                        onChoice = { choice = it },
-                        onCustomDns = { customDns = true },
-                    )
-                    SettingsSection.DATA -> dataPanel(vm, { confirm = it }, { message = it }, { diagnosticsText = PlaybackDiagnostics.readAll(); showPlaybackDiagnostics = true })
-                    SettingsSection.ABOUT -> aboutPanel(versionName, vm, { showSoftwareInfo = true }) { showComponents = true }
-                }
+                panelContent()
             }
         }
     }
@@ -1798,13 +1824,13 @@ private fun SettingRow(
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = Paper.Primary)
             Spacer(Modifier.height(d(3)))
-            Text(description, style = MaterialTheme.typography.bodySmall, color = Paper.Tertiary, maxLines = 1)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = Paper.Tertiary, maxLines = if (ui.phone) 3 else 1)
         }
         if (toggle != null) {
             TogglePill(toggle, focused)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(value.orEmpty(), style = MaterialTheme.typography.labelMedium, color = if (focused) Gold.Bright else Paper.Secondary)
+                Text(value.orEmpty(), modifier = if (ui.phone) Modifier.widthIn(max = 120.dp) else Modifier, maxLines = if (ui.phone) 2 else 1, style = MaterialTheme.typography.labelMedium, color = if (focused) Gold.Bright else Paper.Secondary)
                 if (onClick != null) {
                     Spacer(Modifier.width(d(6)))
                     Icon(
@@ -1848,7 +1874,7 @@ private fun TogglePill(on: Boolean, focused: Boolean) {
                 .graphicsLayer { translationX = offset * travel }
                 .size(d(20))
                 .clip(CircleShape)
-                .background(Color.White),
+                .background(if (on) inkOnAccent else Paper.Primary),
         )
     }
 }

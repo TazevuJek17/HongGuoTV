@@ -90,7 +90,7 @@ fun ActorRankScreen(
     upFocus: FocusRequester? = null,
 ) {
     val listState = rememberLazyListState()
-    val columns = if (ui.compact) 4 else 6
+    val columns = ui.gridColumns(4, 6)
 
     // 触底续页：提前一屏发起，滑到底时数据已经换成下一批。
     LaunchedEffect(listState, state.hasMore, state.items.size, state.board) {
@@ -171,7 +171,9 @@ fun ActorRankScreen(
                             }
                             Spacer(Modifier.weight(1f))
                             Text(
-                                if (state.items.isEmpty()) {
+                                if (ui.phone) {
+                                    "共 ${state.items.size} 位"
+                                } else if (state.items.isEmpty()) {
                                     "返回键回排行榜"
                                 } else {
                                     "共 ${state.items.size} 位 · 返回键回排行榜"
@@ -249,7 +251,7 @@ fun ActorRankScreen(
                             )
                             Spacer(Modifier.weight(1f))
                             Text(
-                                "左右键浏览 · 上下键滚动",
+                                if (ui.phone) "上下滑动浏览" else "左右键浏览 · 上下键滚动",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Paper.Tertiary,
                             )

@@ -90,7 +90,7 @@ fun ScriptBootstrapScreen(
             BootstrapCard(state = state, onRetry = onRetry, retryFocus = retryFocus)
             Spacer(Modifier.height(d(22)))
             Text(
-                text = "红果TV v$versionName · 发布通道 HongGuoAPI",
+                text = "红果Go v$versionName · 发布通道 HongGuoAPI",
                 style = MaterialTheme.typography.labelSmall,
                 color = Paper.Tertiary,
             )
@@ -109,7 +109,7 @@ private fun BrandMark() {
         )
         Spacer(Modifier.width(d(12)))
         Text(
-            text = "红果",
+            text = "红果Go",
             style = MaterialTheme.typography.titleLarge,
             color = Paper.Pure,
             fontWeight = FontWeight.SemiBold,

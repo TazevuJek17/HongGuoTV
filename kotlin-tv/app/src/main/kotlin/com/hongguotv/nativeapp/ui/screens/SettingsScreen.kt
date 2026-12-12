@@ -356,7 +356,7 @@ fun SettingsScreen(
                     )
                 }
                 Spacer(Modifier.height(d(12)))
-                Text("红果 TV · $versionName", style = MaterialTheme.typography.labelSmall, color = Paper.Disabled)
+                Text("红果Go · $versionName", style = MaterialTheme.typography.labelSmall, color = Paper.Disabled)
             }
         }
 
@@ -1231,7 +1231,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.layoutPanel(
         Text("导航直达", Modifier.padding(start = d(16)), style = MaterialTheme.typography.titleMedium, color = Gold.Bright, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(d(4)))
         Text(
-            "点顶栏直达项唤起对应应用，退出后回到红果 TV。最多 ${com.hongguotv.nativeapp.ui.nav.NavLayout.MAX_SHORTCUTS} 个。",
+            "点顶栏直达项唤起对应应用，退出后回到红果Go。最多 ${com.hongguotv.nativeapp.ui.nav.NavLayout.MAX_SHORTCUTS} 个。",
             Modifier.padding(start = d(16)),
             style = MaterialTheme.typography.bodySmall,
             color = Paper.Tertiary,

@@ -506,7 +506,7 @@ fun HomeScreen(
                         )
                         Spacer(Modifier.height(d(14)))
                         Text(
-                            "红果 TV · 只为好剧",
+                            "红果Go · 只为好剧",
                             style = MaterialTheme.typography.labelSmall,
                             color = Paper.Tertiary,
                         )

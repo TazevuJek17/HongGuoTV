@@ -192,7 +192,7 @@ class PhoneInputServer(
         append("<p class=\"foot\">请确认手机与电视连接同一 Wi-Fi。提交后电视会立即识别并显示匹配结果。</p>")
     }
     private fun respond(socket: Socket, code: Int, message: String) {
-        val body="""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0a0c12"><title>红果 TV · 手机直连</title><style>
+        val body="""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0a0c12"><title>红果Go · 手机直连</title><style>
 :root{color-scheme:dark;--bg:#0a0c12;--text:#f7f5f0;--muted:#a7adbb;--accent:#f2415a;--gold:#e7be7c}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 18px calc(28px + env(safe-area-inset-bottom));font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);background:radial-gradient(ellipse at 88% -6%,rgba(242,65,90,.22) 0,transparent 46%),radial-gradient(ellipse at 4% 108%,rgba(231,190,124,.10) 0,transparent 44%),linear-gradient(165deg,#12151f 0%,var(--bg) 58%)}
 main{width:100%;max-width:620px;margin:0 auto}

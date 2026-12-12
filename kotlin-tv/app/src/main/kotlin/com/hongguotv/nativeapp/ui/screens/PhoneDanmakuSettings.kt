@@ -62,7 +62,7 @@ internal fun PhoneDanmakuSettings(session: PlayerSession, onDismiss: () -> Unit)
 @Composable
 internal fun PhoneDanmakuFontControl(font: Int, opacity: Int, onFont: (Int) -> Unit) {
     Box(Modifier.fillMaxWidth().height(64.dp).background(Color.Black), contentAlignment = Alignment.Center) {
-        Text("弹幕预览 · 红果TV", fontSize = (20f * DanmakuPrefs.fontScale(font)).sp,
+        Text("弹幕预览 · 红果Go", fontSize = (20f * DanmakuPrefs.fontScale(font)).sp,
             lineHeight = (24f * DanmakuPrefs.fontScale(font)).sp,
             color = Color.White.copy(alpha = opacity / 100f))
     }

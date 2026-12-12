@@ -1,15 +1,16 @@
-# 红果TV
+# 红果Go
 
 基于 [xycvip/HongGuoTV](https://github.com/xycvip/HongGuoTV) 的 Android 手机适配二创。保留原项目的横屏 TV 播放界面，主要完善手机触摸操作与竖屏观看体验。
 
-应用显示名仍为 **红果TV**，本仓库维护手机适配版本。
+应用显示名改为 **红果Go**，本仓库维护手机适配版本。
 
 ## 下载
 
-- [下载手机适配版 2.2.2-phone.36](https://github.com/TazevuJek17/HongGuoTV/releases/tag/phone-v2.2.2-36)
+- [下载手机适配版 2.2.2-phone.37](https://github.com/TazevuJek17/HongGuoTV/releases/tag/phone-v2.2.2-37)
+- [红果Go 宣传片](https://github.com/TazevuJek17/HongGuoTV/releases/download/phone-v2.2.2-37/HongGuoGo-promo.mp4)
 - [所有发布版本](https://github.com/TazevuJek17/HongGuoTV/releases)
 
-当前安装包：`com.x.hongguotv.review`，versionCode：`2026121136`。可与上游原版并行安装。沿用此前手机适配版的调试证书签名，可覆盖同签名适配版；与上游原版的签名不同。
+当前安装包：`com.x.hongguotv.review`，versionCode：`2026121237`。可与上游原版并行安装。沿用此前手机适配版的调试证书签名，可覆盖同签名适配版；与上游原版的签名不同。
 
 ## 手机适配内容
 
@@ -18,6 +19,10 @@
 - 横屏全屏保留 TV 播放界面，支持返回竖屏及左右滑动调整进度。
 - 手机弹幕设置支持字号、不透明度、速度和显示区域调整。
 - 播放进度条使用较小的可见滑块，同时保留触摸操作空间。
+
+### 37 版更新
+
+应用统一更名为红果Go，保留原包名、签名和播放功能。已在模拟器上验证从 36 版覆盖安装。详见 [37 版更新说明](release-notes/phone.37.md)。
 
 ### 36 版修复
 
@@ -39,9 +44,9 @@ Windows PowerShell 构建调试包：
 ```powershell
 cd kotlin-tv
 $env:HONGGUOTV_APPLICATION_ID = "com.x.hongguotv.review"
-$env:HONGGUOTV_APP_LABEL = "红果TV"
-$env:HONGGUOTV_VERSION_NAME = "2.2.2-phone.36"
-$env:HONGGUOTV_VERSION_CODE = "2026121136"
+$env:HONGGUOTV_APP_LABEL = "红果Go"
+$env:HONGGUOTV_VERSION_NAME = "2.2.2-phone.37"
+$env:HONGGUOTV_VERSION_CODE = "2026121237"
 .\gradlew.bat :app:assembleDebug
 ```
 

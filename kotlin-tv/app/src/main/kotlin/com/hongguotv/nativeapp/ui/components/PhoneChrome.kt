@@ -34,7 +34,7 @@ fun PhoneHeader(current: Tab, onSearch: () -> Unit, onNew: () -> Unit, onBack: (
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回") }
         } else Spacer(Modifier.width(8.dp))
         Text(
-            when (current) { Tab.SETTINGS -> "设置"; else -> "红果 TV" },
+            when (current) { Tab.SETTINGS -> "设置"; else -> "红果Go" },
             fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Paper.Primary,
             modifier = Modifier.weight(1f),
         )

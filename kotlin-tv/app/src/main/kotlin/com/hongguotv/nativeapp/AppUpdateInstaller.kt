@@ -76,7 +76,7 @@ internal object AppUpdateInstaller {
             Intent(Intent.ACTION_VIEW)
                 .setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                .apply { clipData = ClipData.newRawUri("红果TV ${update.versionName} 安装包", uri) }
+                .apply { clipData = ClipData.newRawUri("红果Go ${update.versionName} 安装包", uri) }
         }.getOrNull() ?: throw IOException("安装包无法读取，请重新下载后再试")
 
         // 探测 + 启动都兜住，任何失败都转成人话，不把系统英文异常抛给界面。

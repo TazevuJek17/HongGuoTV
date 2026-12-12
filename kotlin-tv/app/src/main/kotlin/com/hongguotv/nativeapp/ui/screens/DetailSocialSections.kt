@@ -145,7 +145,7 @@ fun CreatorSheet(
                 }
         }
         Box(
-            Modifier.fillMaxSize().background(Color(0xA8060910)),
+            Modifier.fillMaxSize().background(Color(0xA8090909)),
             contentAlignment = Alignment.Center,
         ) {
             Column(
@@ -153,7 +153,7 @@ fun CreatorSheet(
                     .width(cardWidth)
                     .height(cardHeight)
                     .clip(RoundedCornerShape(d(28)))
-                    .background(Brush.verticalGradient(listOf(Color(0xFF171B25), Color(0xFF0B0E14))))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF1B1B1B), Color(0xFF0B0B0B))))
                     .border(d(1f), Color(0x24FFFFFF), RoundedCornerShape(d(28)))
                     .padding(horizontal = d(34), vertical = d(28)),
             ) {
@@ -284,7 +284,7 @@ fun ReviewSheet(
                 }
         }
         Box(
-            Modifier.fillMaxSize().background(Color(0xA8060910)),
+            Modifier.fillMaxSize().background(Color(0xA8090909)),
             contentAlignment = Alignment.Center,
         ) {
             Column(
@@ -292,7 +292,7 @@ fun ReviewSheet(
                     .width(cardWidth)
                     .height(cardHeight)
                     .clip(RoundedCornerShape(d(28)))
-                    .background(Brush.verticalGradient(listOf(Color(0xFF171B25), Color(0xFF0B0E14))))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF1B1B1B), Color(0xFF0B0B0B))))
                     .border(d(1f), Color(0x24FFFFFF), RoundedCornerShape(d(28)))
                     .padding(horizontal = d(32), vertical = d(28)),
             ) {

@@ -122,7 +122,7 @@ fun FocusSurface(
     val scale by animateFloatAsState(targetScale, tween(150), label = "focus-scale")
     val glowAlpha by animateFloatAsState(if (focused) 0.55f else 0f, tween(180), label = "focus-glow")
     val borderColor by animateColorAsState(
-        if (focused) glow else Ink.LineSoft,
+        if (focused) glow else if (ui.phone) Color.Transparent else Ink.LineSoft,
         tween(160),
         label = "focus-border",
     )
@@ -264,7 +264,7 @@ fun TvButton(
         tween(150),
         label = "btn",
     )
-    val shape = RoundedCornerShape(d(999))
+    val shape = RoundedCornerShape(if (ui.phone) 12.dp else d(999))
     val (fill, contentColor) = when (tone) {
         // accent 换成近白后，主按钮是浅色底，文字必须压深色（原先是白色，会白底白字看不见）。
         ButtonTone.Primary -> Brush.horizontalGradient(listOf(Rouge.Bright, Rouge.Core, Rouge.Deep)) to inkOnAccent
@@ -400,12 +400,17 @@ fun SelectChip(
     accent: Color = Rouge.Core,
     focusRequester: FocusRequester? = null,
     upFocus: FocusRequester? = null,
+    secondary: Boolean = false,
 ) {
+    val phone = ui.phone
+    val chipShape = RoundedCornerShape(if (phone) 10.dp else d(999))
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val scale by animateFloatAsState(if (focused) 1.08f else 1f, tween(150), label = "chip")
     val bg by animateColorAsState(
         when {
+            selected && phone && secondary -> Color(0xFF454545)
+            selected && phone -> Paper.Primary
             selected -> accent.copy(alpha = 0.22f)
             focused -> Color(0x1FFFFFFF)
             else -> Color(0x0DFFFFFF)
@@ -415,6 +420,8 @@ fun SelectChip(
     )
     val content by animateColorAsState(
         when {
+            selected && phone && secondary -> Paper.Primary
+            selected && phone -> inkOnAccent
             selected -> Color.White
             focused -> Paper.Pure
             else -> Paper.Secondary
@@ -427,19 +434,20 @@ fun SelectChip(
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .focusUpTo(upFocus)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(d(999)))
+            .clip(chipShape)
             .background(bg)
             .border(
                 d(1.2f),
                 when {
                     focused -> accent
+                    phone -> Color.Transparent
                     selected -> accent.copy(alpha = 0.55f)
                     else -> Ink.LineSoft
                 },
-                RoundedCornerShape(d(999)),
+                chipShape,
             )
             .combinedClickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = d(18), vertical = d(8)),
+            .padding(horizontal = if (phone) 12.dp else d(18), vertical = if (phone) 12.dp else d(8)),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = MaterialTheme.typography.labelMedium, color = content, maxLines = 1)
@@ -521,7 +529,7 @@ fun ThinProgress(
 fun CornerBadge(
     text: String,
     modifier: Modifier = Modifier,
-    background: Color = Color(0xE6F2415A),
+    background: Color = Color(0xE6202020),
     contentColor: Color = Color.White,
 ) {
     Box(
@@ -641,33 +649,9 @@ fun EmptyState(title: String, subtitle: String, modifier: Modifier = Modifier, a
     }
 }
 
-/** 背景氛围光：两团极低饱和的红/金辉光 + 细噪点，给纯黑底增加空间感。 */
 @Composable
 fun AmbientBackground(content: @Composable BoxScope.() -> Unit) {
-    Box(Modifier.fillMaxSize().background(Ink.Deep)) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .drawWithContent {
-                    drawRect(
-                        Brush.radialGradient(
-                            colors = listOf(Color(0x33F2415A), Color.Transparent),
-                            center = Offset(size.width * 0.92f, size.height * -0.05f),
-                            radius = size.width * 0.62f,
-                        ),
-                    )
-                    drawRect(
-                        Brush.radialGradient(
-                            colors = listOf(Color(0x1A63A9FF), Color.Transparent),
-                            center = Offset(size.width * 0.08f, size.height * 1.1f),
-                            radius = size.width * 0.55f,
-                        ),
-                    )
-                    drawContent()
-                },
-        )
-        content()
-    }
+    Box(Modifier.fillMaxSize().background(Ink.Deep), content = content)
 }
 
 @Composable

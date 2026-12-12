@@ -32,7 +32,7 @@ fun qrImageBitmap(content: String, size: Int = 720): ImageBitmap? {
             ),
         )
         val pixels = IntArray(size * size)
-        val dark = 0xFF0B0D12.toInt()
+        val dark = 0xFF0B0B0B.toInt()
         val light = 0xFFFFFFFF.toInt()
         for (y in 0 until size) {
             val row = y * size
@@ -56,7 +56,7 @@ fun qrPngBytes(content: String, size: Int = 480): ByteArray? = runCatching {
         ),
     )
     val pixels = IntArray(size * size)
-    val dark = 0xFF0B0D12.toInt()
+    val dark = 0xFF0B0B0B.toInt()
     val light = 0xFFFFFFFF.toInt()
     for (y in 0 until size) {
         val row = y * size

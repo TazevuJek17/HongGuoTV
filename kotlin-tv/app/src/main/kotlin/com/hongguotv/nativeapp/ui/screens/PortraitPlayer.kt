@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.selection.toggleable
@@ -729,6 +730,18 @@ fun PortraitPlayerScreen(
 
             // 竖屏源的选集面板：从底部弹出、覆盖画面下半，替掉原来那行常驻把手。
             if (episodesOpen) {
+                val selection = rememberEpisodeSelection(session.series.id, session.episodes.size, session.index)
+                val range = selection.indices
+                val grid = rememberLazyGridState()
+                LaunchedEffect(selection, selection.page) {
+                    val offset = if (session.index in range) session.index - range.first else 0
+                    grid.scrollToItem((offset / 6 - 1).coerceAtLeast(0) * 6)
+                }
+                val playSelected: (Int) -> Unit = { index ->
+                    session.selectEpisode(index)
+                    episodesOpen = false
+                    poke()
+                }
                 Column(
                     Modifier
                         .align(Alignment.BottomCenter)
@@ -752,6 +765,7 @@ fun PortraitPlayerScreen(
                             color = Paper.Secondary,
                         )
                         Spacer(Modifier.weight(1f))
+                        EpisodeJump(selection.ranges, playSelected)
                         Text(
                             "收起",
                             style = MaterialTheme.typography.labelMedium,
@@ -762,14 +776,17 @@ fun PortraitPlayerScreen(
                                 .padding(horizontal = d(10), vertical = d(4)),
                         )
                     }
-                    Spacer(Modifier.height(d(10)))
+                    EpisodeRangeTabs(selection)
+                    Spacer(Modifier.height(if (selection.ranges.count > 1) 4.dp else d(10)))
                     LazyVerticalGrid(
+                        state = grid,
                         columns = GridCells.Fixed(6),
                         horizontalArrangement = Arrangement.spacedBy(d(6)),
                         verticalArrangement = Arrangement.spacedBy(d(6)),
                         modifier = Modifier.fillMaxWidth().weight(1f),
                     ) {
-                        items(session.episodes.size) { i ->
+                        items(range.count(), key = { range.first + it }) { local ->
+                            val i = range.first + local
                             val active = i == session.index
                             Box(
                                 Modifier
@@ -781,7 +798,7 @@ fun PortraitPlayerScreen(
                                         if (active) Color.Transparent else Ink.Line,
                                         RoundedCornerShape(d(10)),
                                     )
-                                    .clickable { session.selectEpisode(i) },
+                                    .clickable { playSelected(i) },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -991,7 +1008,7 @@ private fun WideVideoInfoPanel(
             Box(
                 Modifier
                     .clip(RoundedCornerShape(d(6)))
-                    .background(if (session.danmakuEnabled) Color(0xFF33333A) else Color(0x14FFFFFF))
+                    .background(if (session.danmakuEnabled) Color(0xFF343434) else Color(0x14FFFFFF))
                     .clickable { session.toggleDanmaku() }
                     .padding(horizontal = d(8), vertical = d(3)),
             ) {

@@ -58,7 +58,7 @@ fun SoftwareInfoDialog(onDismiss: () -> Unit) {
                 // 底部「关闭」行始终锚定在可见区域，不会被超长内容挤出屏幕。
                 .fillMaxHeight(0.86f)
                 .clip(RoundedCornerShape(d(26)))
-                .background(Brush.verticalGradient(listOf(Color(0xFF171B24), Color(0xFF0C0F16))))
+                .background(Brush.verticalGradient(listOf(Color(0xFF191919), Color(0xFF0F0F0F))))
                 .border(d(1f), Color(0x26FFFFFF), RoundedCornerShape(d(26)))
                 .padding(horizontal = d(30), vertical = d(26)),
         ) {

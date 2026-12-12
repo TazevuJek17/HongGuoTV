@@ -179,21 +179,23 @@ fun TheaterScreen(
                 state = gridState,
                 columns = GridCells.Fixed(columns),
                 modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
-                contentPadding = PaddingValues(start = ui.gutter, end = ui.gutter, top = d(96), bottom = d(60)),
-                horizontalArrangement = Arrangement.spacedBy(d(16)),
-                verticalArrangement = Arrangement.spacedBy(d(26)),
+                contentPadding = PaddingValues(start = ui.gutter, end = ui.gutter, top = if (ui.phone) 72.dp else d(96), bottom = if (ui.phone) 24.dp else d(60)),
+                horizontalArrangement = Arrangement.spacedBy(if (ui.phone) 8.dp else d(16)),
+                verticalArrangement = Arrangement.spacedBy(if (ui.phone) 16.dp else d(26)),
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column {
                         Row(verticalAlignment = Alignment.Bottom) {
                             Column {
-                                Text("剧场", style = MaterialTheme.typography.displaySmall, color = Paper.Pure, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(d(6)))
-                                Text(
-                                    "先选类型，再按题材、年代、受众细挑。",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Paper.Tertiary,
-                                )
+                                Text("剧场", style = if (ui.phone) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall, color = Paper.Pure, fontWeight = FontWeight.Bold)
+                                if (!ui.phone) {
+                                    Spacer(Modifier.height(d(6)))
+                                    Text(
+                                        "先选类型，再按题材、年代、受众细挑。",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Paper.Tertiary,
+                                    )
+                                }
                             }
                             Spacer(Modifier.weight(1f))
                             if (state.items.isNotEmpty()) {
@@ -301,11 +303,11 @@ private fun TheaterControlBar(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(d(999)))
+            .clip(RoundedCornerShape(if (ui.phone) 10.dp else d(999)))
             .background(
                 Brush.horizontalGradient(listOf(Color(0x14FFFFFF), Color(0x0AFFFFFF), Color(0x06FFFFFF))),
             )
-            .border(d(1f), Color(0x1AFFFFFF), RoundedCornerShape(d(999)))
+            .border(d(1f), Color(0x1AFFFFFF), RoundedCornerShape(if (ui.phone) 10.dp else d(999)))
             .padding(d(6)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -350,7 +352,7 @@ private fun TypeTab(
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(d(999)))
+            .clip(RoundedCornerShape(if (ui.phone) 10.dp else d(999)))
             .background(
                 when {
                     selected -> Brush.horizontalGradient(listOf(Rouge.Bright, Rouge.Core, Rouge.Deep))
@@ -365,7 +367,7 @@ private fun TypeTab(
                     focused -> Rouge.Bright
                     else -> Color.Transparent
                 },
-                RoundedCornerShape(d(999)),
+                RoundedCornerShape(if (ui.phone) 10.dp else d(999)),
             )
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = if (ui.phone) 14.dp else d(24), vertical = d(11)),
@@ -388,9 +390,9 @@ private fun FilterEntry(expanded: Boolean, count: Int, onClick: () -> Unit, upFo
     Row(
         Modifier
             .then(if (upFocus != null) Modifier.focusProperties { up = upFocus } else Modifier)
-            .clip(RoundedCornerShape(d(999)))
+            .clip(RoundedCornerShape(if (ui.phone) 10.dp else d(999)))
             .background(if (focused) Color(0x1FFFFFFF) else Color.Transparent)
-            .border(d(1.2f), if (focused) Rouge.Bright else Color.Transparent, RoundedCornerShape(d(999)))
+            .border(d(1.2f), if (focused) Rouge.Bright else Color.Transparent, RoundedCornerShape(if (ui.phone) 10.dp else d(999)))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(start = d(16), end = d(12), top = d(11), bottom = d(11)),
         verticalAlignment = Alignment.CenterVertically,
@@ -448,15 +450,15 @@ private fun FilterPanel(
         groups.forEach { group ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (selection[group.type].isNullOrBlank()) group.label else "${group.label} · 已选",
+                    if (ui.phone) group.label.removePrefix("全部").ifBlank { group.label } else if (selection[group.type].isNullOrBlank()) group.label else "${group.label} · 已选",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (selection[group.type].isNullOrBlank()) Paper.Tertiary else Rouge.Bright,
-                    modifier = Modifier.width(if (ui.phone) 68.dp else d(92)),
+                    modifier = Modifier.width(if (ui.phone) 48.dp else d(92)),
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(d(8))) {
                     item {
                         SelectChip(
-                            text = "全部",
+                            text = "全部", secondary = true,
                             selected = selection[group.type].isNullOrBlank(),
                             onClick = { onFilter(group, "") },
                             accent = Rouge.Core,
@@ -464,7 +466,7 @@ private fun FilterPanel(
                     }
                     items(group.options, key = { it.id }) { option ->
                         SelectChip(
-                            text = option.label,
+                            text = option.label, secondary = true,
                             selected = selection[group.type] == option.id,
                             onClick = { onFilter(group, option.id) },
                         )

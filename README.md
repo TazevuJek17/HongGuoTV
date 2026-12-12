@@ -6,11 +6,11 @@
 
 ## 下载
 
-- [下载手机适配版 2.2.2-phone.37](https://github.com/TazevuJek17/HongGuoTV/releases/tag/phone-v2.2.2-37)
+- [下载红果Go 2.2.2-phone.42 最终版](https://github.com/TazevuJek17/HongGuoTV/releases/tag/phone-v2.2.2-42)
 - [红果Go 宣传片](https://github.com/TazevuJek17/HongGuoTV/releases/download/phone-v2.2.2-37/HongGuoGo-promo.mp4)
 - [所有发布版本](https://github.com/TazevuJek17/HongGuoTV/releases)
 
-当前安装包：`com.x.hongguotv.review`，versionCode：`2026121237`。可与上游原版并行安装。沿用此前手机适配版的调试证书签名，可覆盖同签名适配版；与上游原版的签名不同。
+当前安装包：`com.x.hongguotv.review`，versionCode：`2026121242`。可与上游原版并行安装。沿用此前手机适配版的调试证书签名，可覆盖同签名适配版；与上游原版的签名不同。
 
 ## 手机适配内容
 
@@ -19,6 +19,14 @@
 - 横屏全屏保留 TV 播放界面，支持返回竖屏及左右滑动调整进度。
 - 手机弹幕设置支持字号、不透明度、速度和显示区域调整。
 - 播放进度条使用较小的可见滑块，同时保留触摸操作空间。
+
+### 42 版最终更新
+
+- 统一手机端黑白灰配色，修复详情页底色不一致和选集末行截断。
+- 首页推荐支持左右滑动、首尾循环和自动轮播。
+- 选集根据剧集总数自动分段，支持输入集号跳转和定位当前集。1000 集的剧分为 5 段。
+
+详见 [42 版更新说明](release-notes/phone.42.md)。
 
 ### 37 版更新
 
@@ -45,8 +53,8 @@ Windows PowerShell 构建调试包：
 cd kotlin-tv
 $env:HONGGUOTV_APPLICATION_ID = "com.x.hongguotv.review"
 $env:HONGGUOTV_APP_LABEL = "红果Go"
-$env:HONGGUOTV_VERSION_NAME = "2.2.2-phone.37"
-$env:HONGGUOTV_VERSION_CODE = "2026121237"
+$env:HONGGUOTV_VERSION_NAME = "2.2.2-phone.42"
+$env:HONGGUOTV_VERSION_CODE = "2026121242"
 .\gradlew.bat :app:assembleDebug
 ```
 
@@ -58,7 +66,7 @@ Release 构建需要自行配置 `HONGGUOTV_KEYSTORE`、`HONGGUOTV_STORE_PASSWOR
 
 ## 检查记录与反馈
 
-36 版通过 48 项相关自动测试、15 项模拟器交互检查。模拟器按约 19.5:9 比例核对布局，不能替代不同手机密度、状态栏与厂商系统的实际验证。
+42 版通过 22 项自动测试，已验证从 37 版覆盖升级。模拟器按约 19.5:9 比例核对布局，不能替代不同手机密度、状态栏与厂商系统的实际验证。
 
 反馈问题请附上手机型号、Android 版本、应用版本、视频横竖类型及复现步骤；布局问题可附截图。
 

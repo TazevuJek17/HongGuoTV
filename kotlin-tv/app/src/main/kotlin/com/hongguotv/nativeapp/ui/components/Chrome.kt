@@ -377,7 +377,7 @@ private fun CastEntry(onClick: () -> Unit) {
         Modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(d(999)))
-            .background(if (focused) Color(0x1FE7BE7C) else Color(0x0DFFFFFF))
+            .background(if (focused) Color(0x1FD7D7D7) else Color(0x0DFFFFFF))
             .border(d(1.2f), line, RoundedCornerShape(d(999)))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(start = d(13), end = d(15), top = d(8), bottom = d(8)),
@@ -420,7 +420,7 @@ private fun AccountChip(
             Modifier
                 .size(d(24))
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Color(0xFF3A4152), Color(0xFF1D2230)))),
+                .background(Brush.linearGradient(listOf(Color(0xFF414141), Color(0xFF222222)))),
             contentAlignment = Alignment.Center,
         ) {
             // 首字兜底始终垫在底层：真实头像未登录/未加载/加载失败时自然露出。

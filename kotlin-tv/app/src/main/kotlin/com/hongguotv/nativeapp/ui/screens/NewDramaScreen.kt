@@ -7,6 +7,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -123,10 +125,10 @@ private fun androidx.compose.foundation.layout.BoxScope.UpcomingPosterOverlay(it
         else -> "待上线"
     }
     val statusBg = when {
-        online -> Color(0xCC3A4250)
-        subscribed -> Color(0xCC1B8A4C)
-        reservable -> Color(0xE6F2415A)
-        else -> Color(0xCC3A4250)
+        online -> Color(0xCC414141)
+        subscribed -> Color(0xCC303030)
+        reservable -> Color(0xE6202020)
+        else -> Color(0xCC414141)
     }
     // 只有「立即预约」需要呼吸来勾人点；已预约/已上线是既定状态，再闪就显得还在等你操作。
     val statusAlpha = if (reservable && !subscribed) appear * breathe else appear
@@ -139,7 +141,7 @@ private fun androidx.compose.foundation.layout.BoxScope.UpcomingPosterOverlay(it
                 .padding(d(8))
                 .graphicsLayer { alpha = appear }
                 .clip(RoundedCornerShape(d(7)))
-                .background(Color(0xB30B0D12))
+                .background(Color(0xB30B0B0B))
                 .border(d(1), Gold.Core.copy(0.75f), RoundedCornerShape(d(7)))
                 .padding(horizontal = d(9), vertical = d(4)),
         ) {
@@ -195,7 +197,7 @@ private fun androidx.compose.foundation.layout.BoxScope.UpcomingPosterOverlay(it
             Box(
                 Modifier
                     .clip(RoundedCornerShape(d(6)))
-                    .background(Brush.horizontalGradient(listOf(Rouge.Core, Color(0xFFE8A860))))
+                    .background(Brush.horizontalGradient(listOf(Rouge.Core, Color(0xFFD0D0D0))))
                     // 流光改在绘制阶段画（drawWithContent），完全不参与布局测量。
                     // 之前用 Box(Modifier.fillMaxSize()) 当第二个子项：fillMaxSize 会按父约束的
                     // 最大宽度测量，把 wrap-content 的小标签撑满父宽（Column 是 fillMaxWidth=海报宽），
@@ -217,7 +219,7 @@ private fun androidx.compose.foundation.layout.BoxScope.UpcomingPosterOverlay(it
             ) {
                 Text(
                     count,
-                    color = Color.White,
+                    color = Color.Black,
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = d(10).value.sp, fontWeight = FontWeight.Bold),
                     maxLines = 1,
                 )
@@ -406,12 +408,13 @@ fun NewDramaScreen(
                 val rowUpFocus = if (rowIndex == 0) tabFoci[2] else null
                 val chosen = u.selected[row.key].orEmpty()
                 Row(
+                    modifier = if (ui.phone) Modifier.horizontalScroll(rememberScrollState()) else Modifier,
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(d(8)),
                 ) {
                     Box(Modifier.width(d(2)).height(d(16)).background(Gold.Core.copy(alpha = 0.6f)))
                     SelectChip(
-                        text = row.label,
+                        text = row.label, secondary = true,
                         selected = chosen.isBlank(),
                         onClick = {
                             lastFilterFocusKey = row.key
@@ -424,7 +427,7 @@ fun NewDramaScreen(
                     row.options.forEach { opt ->
                         val chipKey = "${row.key}|${opt.id}"
                         SelectChip(
-                            text = opt.label,
+                            text = opt.label, secondary = true,
                             selected = chosen == opt.id,
                             onClick = {
                                 lastFilterFocusKey = chipKey
@@ -447,19 +450,22 @@ fun NewDramaScreen(
         Column {
             Text(
                 "新剧",
-                style = MaterialTheme.typography.displaySmall,
+                style = if (ui.phone) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
                 color = Paper.Pure,
                 fontWeight = FontWeight.Bold,
             )
-            Spacer(Modifier.height(d(6)))
-            Text(
-                "上新、预约、日历一站直达，好剧不错过。",
-                style = MaterialTheme.typography.bodySmall,
-                color = Paper.Tertiary,
-            )
+            if (!ui.phone) {
+                Spacer(Modifier.height(d(6)))
+                Text(
+                    "上新、预约、日历一站直达，好剧不错过。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Paper.Tertiary,
+                )
+            }
             Spacer(Modifier.height(d(16)))
             Row(
-                horizontalArrangement = Arrangement.spacedBy(d(12)),
+                modifier = if (ui.phone) Modifier.horizontalScroll(rememberScrollState()) else Modifier,
+                horizontalArrangement = Arrangement.spacedBy(if (ui.phone) 8.dp else d(12)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 NEW_DRAMA_TABS.forEachIndexed { index, label ->
@@ -510,9 +516,9 @@ fun NewDramaScreen(
             state = gridState,
             columns = GridCells.Fixed(columns),
             modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
-            contentPadding = PaddingValues(start = ui.gutter, end = ui.gutter, top = d(96), bottom = d(60)),
-            horizontalArrangement = Arrangement.spacedBy(d(16)),
-            verticalArrangement = Arrangement.spacedBy(d(24)),
+            contentPadding = PaddingValues(start = ui.gutter, end = ui.gutter, top = if (ui.phone) 72.dp else d(96), bottom = if (ui.phone) 24.dp else d(60)),
+            horizontalArrangement = Arrangement.spacedBy(if (ui.phone) 8.dp else d(16)),
+            verticalArrangement = Arrangement.spacedBy(if (ui.phone) 16.dp else d(24)),
         ) {
             // 页头：固定第一个 item，切子标签不重建、不销毁。
             item(span = { GridItemSpan(maxLineSpan) }) {

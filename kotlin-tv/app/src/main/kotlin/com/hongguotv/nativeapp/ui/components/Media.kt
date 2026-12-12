@@ -50,6 +50,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -123,7 +124,7 @@ fun PosterCard(
                 .border(
                     d(2),
                     if (focused) Brush.linearGradient(listOf(Color.White, Rouge.Bright, Rouge.Core))
-                    else Brush.linearGradient(listOf(Ink.LineSoft, Ink.LineSoft)),
+                    else SolidColor(if (ui.phone) Color.Transparent else Ink.LineSoft),
                     RoundedCornerShape(d(14)),
                 )
                 .combinedClickable(
@@ -154,7 +155,7 @@ fun PosterCard(
             } else if (completed) {
                 // 已看完角标：与首页/历史「看下一集·已看完」口径一致，仅在无榜单名次时占位左上角。
                 Box(Modifier.align(Alignment.TopStart).padding(d(8))) {
-                    CornerBadge("已看完", background = Color(0xCC1B8A4C))
+                    CornerBadge("已看完", background = Color(0xCC303030))
                 }
             }
             // 多选态：右上角显示勾选框（优先于 badge，避免重叠）；确定键勾选由外层 onClick 处理。
@@ -165,18 +166,18 @@ fun PosterCard(
                         .padding(d(8))
                         .size(d(30))
                         .clip(CircleShape)
-                        .background(if (selection) Gold.Core else Color(0x990B0D12))
+                        .background(if (selection) Gold.Core else Color(0x990B0B0B))
                         .border(d(2), if (selection) Gold.Bright else Color.White.copy(alpha = 0.7f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (selection) {
-                        Icon(Icons.Rounded.Check, null, tint = Color(0xFF1A1206), modifier = Modifier.size(d(20)))
+                        Icon(Icons.Rounded.Check, null, tint = Color(0xFF0C0C0C), modifier = Modifier.size(d(20)))
                     }
                 }
             } else if (!series.badge.isNullOrBlank() && rank == null && overlay == null) {
                 // 有内嵌标签层时右上角交给 overlay 的状态 chip，避免与 badge 角标重叠。
                 Box(Modifier.align(Alignment.TopEnd).padding(d(8))) {
-                    CornerBadge(series.badge, background = Color(0xCC0B0D12))
+                    CornerBadge(series.badge, background = Color(0xCC0B0B0B))
                 }
             }
             if (focused) {
@@ -185,7 +186,7 @@ fun PosterCard(
                         .align(Alignment.Center)
                         .size(d(46))
                         .clip(CircleShape)
-                        .background(Color(0xCCF2415A))
+                        .background(Color(0xCC202020))
                         .border(d(1.5f), Color.White.copy(alpha = 0.65f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -230,21 +231,15 @@ fun PosterCard(
     }
 }
 
-/** 榜单名次：冠军用鎏金，其余用半透明墨色。 */
+/** 榜单名次：前三名用浅底深字，其余用半透明深底。 */
 @Composable
 fun RankNumeral(rank: Int, modifier: Modifier = Modifier) {
     val isTop = rank <= 3
-    val brush = when (rank) {
-        1 -> Brush.linearGradient(listOf(Gold.Bright, Gold.Core))
-        2 -> Brush.linearGradient(listOf(Color(0xFFE8EDF6), Color(0xFF9BA6B8)))
-        3 -> Brush.linearGradient(listOf(Color(0xFFE9B58A), Color(0xFFB7743F)))
-        else -> Brush.linearGradient(listOf(Color.White.copy(0.7f), Color.White.copy(0.4f)))
-    }
     Box(
         modifier
             .size(d(30))
             .clip(RoundedCornerShape(d(8)))
-            .background(Color(0xD9090B10))
+            .background(if (isTop) Paper.Primary else Color(0xD9090909))
             .border(d(1f), if (isTop) Gold.Core.copy(0.6f) else Ink.LineSoft, RoundedCornerShape(d(8))),
         contentAlignment = Alignment.Center,
     ) {
@@ -252,7 +247,7 @@ fun RankNumeral(rank: Int, modifier: Modifier = Modifier) {
             rank.toString(),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Black,
-            color = if (isTop) (if (rank == 1) Gold.Bright else Color(0xFFE8EDF6)) else Paper.Secondary,
+            color = if (isTop) Ink.Deep else Paper.Secondary,
         )
     }
 }
@@ -449,7 +444,7 @@ fun HeroBanner(
                     .align(Alignment.TopEnd)
                     .padding(top = d(104), end = ui.gutter)
                     .clip(RoundedCornerShape(d(999)))
-                    .background(Color(0x66090B10))
+                    .background(Color(0x660B0B0B))
                     .border(d(1f), Gold.Core.copy(0.35f), RoundedCornerShape(d(999)))
                     .padding(horizontal = d(14), vertical = d(8)),
                 verticalAlignment = Alignment.CenterVertically,

@@ -14,6 +14,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +36,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,6 +46,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,11 +56,14 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -66,6 +76,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.hongguotv.core.BackupProgress
 import com.hongguotv.core.Series
 import com.hongguotv.nativeapp.ui.components.ErrorState
@@ -164,12 +175,37 @@ fun HomeScreen(
             heroScrollJob = launch { listState.scrollToItem(0) }
         }
     }
-    // 主视觉自动轮播：7 秒换一张，用户从详情返回时仍停留在原来的位置。
-    LaunchedEffect(hero.map { it.id }, heroFocused, state.heroIndex) {
-        if (hero.size <= 1 || heroFocused) return@LaunchedEffect
-        while (true) {
-            delay(7000)
-            onHeroIndex((hero.indexOfFirst { it.id == hero.getOrNull(state.heroIndex)?.id }.coerceAtLeast(0) + 1) % hero.size)
+    // 手机在两端各放一张相邻海报，松手停稳后无动画归位，首尾都可以双向滑动。
+    val heroIds = hero.map { it.id }
+    val phonePager = if (ui.phone && hero.size > 1) key(heroIds) {
+        rememberPagerState(initialPage = state.heroIndex.coerceIn(hero.indices) + 1) { hero.size + 2 }
+    } else null
+    var touchingHero by remember { mutableStateOf(false) }
+    if (phonePager != null) {
+        LaunchedEffect(phonePager) {
+            snapshotFlow { if (phonePager.isScrollInProgress) null else phonePager.currentPage }
+                .collect { page ->
+                    if (page == null) return@collect
+                    val index = (page + hero.size - 1) % hero.size
+                    onHeroIndex(index)
+                    if (page != index + 1) phonePager.scrollToPage(index + 1)
+                }
+        }
+    }
+    fun selectHero(index: Int) {
+        if (phonePager == null) onHeroIndex(index)
+        else scope.launch { phonePager.animateScrollToPage(index + 1) }
+    }
+    // 按住或拖动时暂停倒计时，手势结束后重新计满七秒。
+    val paused = heroFocused || touchingHero || phonePager?.isScrollInProgress == true
+    LaunchedEffect(heroIds, paused, state.heroIndex, phonePager) {
+        if (hero.size <= 1 || paused) return@LaunchedEffect
+        delay(7000)
+        if (phonePager == null) {
+            onHeroIndex((state.heroIndex.coerceIn(hero.indices) + 1) % hero.size)
+        } else {
+            // 翻页动画独立于倒计时，避免动画启动时被 paused 取消。
+            scope.launch { phonePager.animateScrollToPage(phonePager.currentPage + 1) }
         }
     }
 
@@ -186,7 +222,7 @@ fun HomeScreen(
                 state = listState,
                 // 数据刷新时把焦点还给同一分组的邻居，避免焦点被顶栏抢走。
                 modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
-                verticalArrangement = Arrangement.spacedBy(d(34)),
+                verticalArrangement = Arrangement.spacedBy(if (ui.phone) 24.dp else d(34)),
                 contentPadding = PaddingValues(bottom = d(56)),
             ) {
                 item(key = "hero") {
@@ -217,9 +253,8 @@ fun HomeScreen(
                           Modifier
                               .fillMaxWidth()
                               // 高度写死：切换海报时容器尺寸不变，LazyColumn 不会重排，画面就不会上下跳。
-                              // 手机竖屏 400：原 452 是按 1280×720 电视稿定的，手机上一屏放不下片单；
-                              // 再矮（330）会让 hero 内部内容向上溢出顶到导航栏。
-                              .height(if (ui.phone) 260.dp else d(452))
+                              // 顶栏覆盖首页顶部，预留两行剧名和一行分类的放大空间。
+                              .height(if (ui.phone) 272.dp + 88.dp * (density.fontScale - 1f).coerceAtLeast(0f) else d(452))
                               .onFocusChanged { focus ->
                                   heroFocused = focus.hasFocus
                                   // 焦点真正离开 Hero 焦点组（如下移进片单）时，才恢复默认
@@ -293,11 +328,11 @@ fun HomeScreen(
                                         }.coerceAtLeast(0)
                                         when (event.key) {
                                             Key.DirectionLeft -> {
-                                                if (hero.size > 1) onHeroIndex((currentIndex - 1 + hero.size) % hero.size)
+                                                if (hero.size > 1) selectHero((currentIndex - 1 + hero.size) % hero.size)
                                                 true
                                             }
                                             Key.DirectionRight -> {
-                                                if (hero.size > 1) onHeroIndex((currentIndex + 1) % hero.size)
+                                                if (hero.size > 1) selectHero((currentIndex + 1) % hero.size)
                                                 true
                                             }
                                             Key.DirectionDown -> {
@@ -333,13 +368,7 @@ fun HomeScreen(
                                 }
                                 .focusable(),
                         )
-                        Crossfade(
-                            targetState = current,
-                            modifier = Modifier.fillMaxSize(),
-                            // 纯淡入淡出，不做水平位移：整块 452dp 海报横移比淡入更像「画面在抖」。
-                            animationSpec = tween(480),
-                            label = "hero",
-                        ) { series ->
+                        HeroPages(hero, current, phonePager, onTouch = { touchingHero = it }) { series ->
                             // Crossfade 过渡期间旧、新两张 Hero 会同时存在。
                             // 只允许目标海报的按钮参与焦点搜索，防止 requester 命中即将销毁的旧按钮。
                             Box(
@@ -390,13 +419,13 @@ fun HomeScreen(
                                 .align(Alignment.BottomStart)
                                 .fillMaxWidth()
                                 .padding(horizontal = ui.gutter)
-                                .padding(bottom = d(28)),
+                                .padding(bottom = if (ui.phone) 16.dp else d(28)),
                             horizontalArrangement = Arrangement.spacedBy(d(8)),
                         ) {
                             hero.forEachIndexed { index, item ->
                                 val active = item.id == current.id
                                 val barWidth by animateDpAsState(
-                                    targetValue = if (active) d(40) else d(14),
+                                    targetValue = if (ui.phone) { if (active) 24.dp else 8.dp } else if (active) d(40) else d(14),
                                     animationSpec = androidx.compose.animation.core.tween(320),
                                     label = "hero-bar",
                                 )
@@ -409,7 +438,7 @@ fun HomeScreen(
                                         .height(d(3))
                                         .clip(RoundedCornerShape(99.dp))
                                         .background(if (active) Rouge.Bright else Color(0x33FFFFFF))
-                                        .clickable { onHeroIndex(index) },
+                                        .clickable { selectHero(index) },
                                 )
                             }
                         }
@@ -424,7 +453,7 @@ fun HomeScreen(
                                     .padding(end = ui.gutter, bottom = d(20))
                                     // 胶囊边框 + 微暗底，让提示在任何海报亮度下都读得清；
                                     // 边框与文字共用呼吸相位 hintPulse，一起明暗而非各自闪。
-                                    .background(Color(0x990B0D12), RoundedCornerShape(99.dp))
+                                    .background(Color(0x990B0B0B), RoundedCornerShape(99.dp))
                                     .border(
                                         d(1.5f),
                                         Gold.Core.copy(alpha = (0.35f + 0.5f * hintPulse).coerceIn(0f, 1f)),
@@ -530,14 +559,17 @@ private fun ShelfBlock(
     firstFocus: FocusRequester? = null,
     upFocus: FocusRequester? = null,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(d(16))) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (ui.phone) 8.dp else d(16))) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = ui.gutter),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SectionHeader(
+            if (ui.phone) {
+                Text(shelf.title, modifier = Modifier.weight(1f), fontSize = 20.sp,
+                    lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, color = Paper.Primary)
+            } else SectionHeader(
                 title = shelf.title,
                 subtitle = shelf.subtitle,
                 modifier = Modifier.weight(1f),
@@ -553,10 +585,11 @@ private fun ShelfBlock(
         if (shelf.style == ShelfStyle.RESUME) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = ui.gutter),
-                horizontalArrangement = Arrangement.spacedBy(d(18)),
+                horizontalArrangement = Arrangement.spacedBy(if (ui.phone) 8.dp else d(18)),
             ) {
                 itemsIndexed(shelf.entries, key = { _, entry -> entry.series.id }) { index, entry ->
                     ResumeCard(
+                        width = if (ui.phone) 232.dp else ui.dp(300),
                         series = entry.series,
                         label = entry.label.orEmpty(),
                         progress = entry.progress ?: 0f,
@@ -574,14 +607,17 @@ private fun ShelfBlock(
             BoxWithConstraints {
                 val cardWidth = shelfCardWidth(posterColumns, maxWidth)
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = ui.gutter),
-                    horizontalArrangement = Arrangement.spacedBy(d(16)),
+                    modifier = if (ui.phone) Modifier.padding(horizontal = ui.gutter).clipToBounds() else Modifier,
+                    contentPadding = PaddingValues(horizontal = if (ui.phone) 0.dp else ui.gutter),
+                    horizontalArrangement = Arrangement.spacedBy(if (ui.phone) 8.dp else d(16)),
                 ) {
                     itemsIndexed(shelf.entries, key = { _, entry -> entry.series.id }) { index, entry ->
                         PosterCard(
                             series = entry.series,
                             onClick = { onDetail(entry.series) },
-                            subtitle = entry.label,
+                            subtitle = if (ui.phone && entry.rank == null &&
+                                (entry.label ?: entry.series.tags) == entry.series.badge
+                            ) "" else entry.label,
                             progress = entry.progress,
                             rank = entry.rank,
                             width = cardWidth,
@@ -602,7 +638,44 @@ private fun ShelfBlock(
 @Composable
 @androidx.compose.runtime.ReadOnlyComposable
 private fun shelfCardWidth(columns: Int, availableWidth: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp {
-    val effective = if (columns in 3..8) columns else ui.gridColumns()
-    val gap = d(16)
+    val effective = if (columns in 3..8) columns else if (ui.phone) 3 else ui.gridColumns()
+    val gap = if (ui.phone) 8.dp else d(16)
     return (availableWidth - ui.gutter * 2 - gap * (effective - 1)) / effective
+}
+
+@Composable
+private fun HeroPages(
+    hero: List<Series>,
+    current: Series,
+    pager: PagerState?,
+    onTouch: (Boolean) -> Unit,
+    content: @Composable (Series) -> Unit,
+) {
+    if (pager == null) {
+        Crossfade(
+            targetState = current,
+            modifier = Modifier.fillMaxSize(),
+            animationSpec = tween(480),
+            label = "hero",
+            content = content,
+        )
+        return
+    }
+    HorizontalPager(
+        state = pager,
+        modifier = Modifier.fillMaxSize().pointerInput(pager) {
+            // 仅观察按下和抬起，点击由按钮处理，横滑和纵向滚动交给 Compose。
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                onTouch(true)
+                try {
+                    while (awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }) Unit
+                } finally {
+                    onTouch(false)
+                }
+            }
+        },
+    ) { page ->
+        content(hero[(page + hero.size - 1) % hero.size])
+    }
 }

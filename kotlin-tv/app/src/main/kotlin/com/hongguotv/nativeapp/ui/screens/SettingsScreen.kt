@@ -300,7 +300,7 @@ fun SettingsScreen(
                 }
     }
     if (ui.phone) {
-        Column(modifier.fillMaxSize().padding(start = ui.gutter, end = ui.gutter, top = d(82))) {
+        Column(modifier.fillMaxSize().padding(start = ui.gutter, end = ui.gutter, top = 72.dp)) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val phoneSections = sections.filter { it != SettingsSection.CONTROL && it != SettingsSection.LAYOUT }
                 items(phoneSections.size) { index ->
@@ -1088,7 +1088,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.layoutPanel(
                 else -> Color.Transparent
             }
             val rowBg = when {
-                grabbed -> Color(0x26F2415A)
+                grabbed -> Color(0x26FFFFFF)
                 rowFocused -> Color(0x14FFFFFF)
                 else -> Color(0x08FFFFFF)
             }
@@ -1139,9 +1139,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.layoutPanel(
                         .clip(CircleShape)
                         .background(
                             when {
-                                grabbed -> Color(0x40F2415A)
+                                grabbed -> Color(0x40FFFFFF)
                                 rowFocused -> Color(0x18FFFFFF)
-                                isShortcut -> Color(0x26E7BE7C)
+                                isShortcut -> Color(0x26D7D7D7)
                                 else -> Color(0x18FFFFFF)
                             }
                         ),

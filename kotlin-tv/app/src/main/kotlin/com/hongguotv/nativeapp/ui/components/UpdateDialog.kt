@@ -80,7 +80,7 @@ fun UpdateDialog(
             Modifier
                 .widthIn(min = d(540), max = d(680))
                 .clip(RoundedCornerShape(d(26)))
-                .background(Brush.verticalGradient(listOf(Color(0xFF191D27), Color(0xFF0B0E15))))
+                .background(Brush.verticalGradient(listOf(Color(0xFF1D1D1D), Color(0xFF0E0E0E))))
                 .border(d(1f), Color(0x26FFFFFF), RoundedCornerShape(d(26)))
                 .padding(horizontal = d(30), vertical = d(26)),
         ) {
@@ -323,7 +323,7 @@ private fun DownloadBlock(state: UpdateUiState) {
             Text(
                 if (state.phase == UpdatePhase.READY) "已通过 SHA-256 与签名校验" else "下载可后台进行",
                 style = MaterialTheme.typography.labelMedium,
-                color = if (state.phase == UpdatePhase.READY) Color(0xFF5FE0B2) else Paper.Disabled,
+                color = if (state.phase == UpdatePhase.READY) Color(0xFFF5F5F5) else Paper.Disabled,
             )
         }
     }
@@ -351,8 +351,8 @@ private fun WebDownloadChip(onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(d(5)),
         modifier = Modifier
             .clip(RoundedCornerShape(d(99)))
-            .background(Color(0x14E7BE7C))
-            .border(d(1f), Color(0x40E7BE7C), RoundedCornerShape(d(99)))
+            .background(Color(0x14D7D7D7))
+            .border(d(1f), Color(0x40D7D7D7), RoundedCornerShape(d(99)))
             .clickable(onClick = onClick)
             .padding(horizontal = d(12), vertical = d(7)),
     ) {

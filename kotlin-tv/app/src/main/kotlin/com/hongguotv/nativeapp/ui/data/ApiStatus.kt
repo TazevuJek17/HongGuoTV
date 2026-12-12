@@ -58,12 +58,12 @@ data class ApiStatusState(
         }
 }
 
-/** 状态色：正常用青玉绿，异常用品牌胭脂红，检测中用鎏金，未检测用低饱和的暖灰金。 */
+/** 状态亮度与文字标签配合使用。 */
 fun ApiProbeStatus.tint(): Color = when (this) {
-    ApiProbeStatus.OK -> Color(0xFF5FE0B2)
-    ApiProbeStatus.FAILED -> Color(0xFFFF5D6C)
+    ApiProbeStatus.OK -> Color(0xFFDADADA)
+    ApiProbeStatus.FAILED -> Color(0xFFFFFFFF)
     ApiProbeStatus.CHECKING -> Gold.Core
-    ApiProbeStatus.UNKNOWN -> Color(0xFF8C8273)
+    ApiProbeStatus.UNKNOWN -> Color(0xFF949494)
 }
 
 fun ApiProbeStatus.label(): String = when (this) {

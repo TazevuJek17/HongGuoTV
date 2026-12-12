@@ -138,7 +138,7 @@ fun ActorSheet(
                 .fillMaxSize()
                 // 系统 Dialog 自己还会叠一层 dim，这里只补到「详情页明显退后」的程度，
                 // 拉满会变成纯黑，弹窗看着像换了一页。
-                .background(Color(0xA8060910)),
+                .background(Color(0xA8090909)),
             contentAlignment = Alignment.Center,
         ) {
             Column(
@@ -148,7 +148,7 @@ fun ActorSheet(
                     .clip(RoundedCornerShape(d(28)))
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xFF171B25), Color(0xFF0B0E14)),
+                            listOf(Color(0xFF1B1B1B), Color(0xFF0B0B0B)),
                         ),
                     )
                     .border(d(1f), Color(0x24FFFFFF), RoundedCornerShape(d(28)))

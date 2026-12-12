@@ -305,8 +305,8 @@ private fun PodiumCard(
         1 -> Gold.Bright
         // 亚军亮银蓝（冷色），季军暖橙铜（暖色）——与冠军浅金形成金/银蓝/铜三色区分，
         // 亮度都足够，在深色海报上不发灰。
-        2 -> Color(0xFF9FCFFF)
-        else -> Color(0xFFF0A878)
+        2 -> Color(0xFFD2D2D2)
+        else -> Color(0xFFB9B9B9)
     }
     // 聚焦外框/光晕用各自名次色：冠军沿用 Gold.Core（与 Bright 同色系、更沉稳），
     // 亚军/季军直接用 accent，做到「选中外框 = 数字/徽章/主指标同色」，不再统一红色。
@@ -332,7 +332,7 @@ private fun PodiumCard(
                         .background(
                             Brush.verticalGradient(
                                 0.35f to Color.Transparent,
-                                1f to Color(0xE6080A10),
+                                1f to Color(0xE60A0A0A),
                             ),
                         ),
                 )
@@ -348,7 +348,7 @@ private fun PodiumCard(
                         .align(Alignment.TopEnd)
                         .padding(d(12))
                         .clip(RoundedCornerShape(d(999)))
-                        .background(Color(0xCC0A0C12))
+                        .background(Color(0xCC0C0C0C))
                         .border(d(1f), accent.copy(0.45f), RoundedCornerShape(d(999)))
                         .padding(horizontal = d(10), vertical = d(4)),
                 ) {
@@ -428,7 +428,7 @@ private fun RankRow(
             Text(
                 rank.toString().padStart(2, '0'),
                 style = MaterialTheme.typography.titleLarge,
-                color = if (focused) Gold.Bright else Paper.Tertiary,
+                color = if (focused || rank <= 3) Gold.Bright else Paper.Tertiary,
                 fontWeight = FontWeight.Black,
                 modifier = Modifier.width(d(38)),
             )
@@ -598,7 +598,7 @@ private fun PhoneRankingScreen(
     }
     LazyColumn(
         modifier.fillMaxSize(), state = list,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 84.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 72.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -620,7 +620,7 @@ private fun PhoneRankingScreen(
                 val boards = RankBoard.entries.filter { it in state.kind.availableBoards }
                 items(boards.size) { index ->
                     val board = boards[index]
-                    SelectChip(board.label, state.board == board, { onBoard(board) })
+                    SelectChip(board.label, state.board == board, { onBoard(board) }, secondary = true)
                 }
             }
         }

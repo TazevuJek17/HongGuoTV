@@ -224,7 +224,7 @@ private fun LoginCard(
             .width(cardWidth)
             .height(cardHeight)
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xFF171B25), Color(0xFF0B0E14))))
+            .background(Brush.verticalGradient(listOf(Color(0xFF1B1B1B), Color(0xFF0B0B0B))))
             .border(d(1f), Color(0x1FFFFFFF), shape),
     ) {
         // 右上角一团极淡的红光，让纯色卡面有层次，又不抢内容。
@@ -370,7 +370,7 @@ private fun QrPane(state: AccountState, onLogin: () -> Unit) {
             Modifier
                 .size(d(210))
                 .clip(RoundedCornerShape(d(16)))
-                .background(Color(0xFFF7F5F0)),
+                .background(Color(0xFFFAFAFA)),
             contentAlignment = Alignment.Center,
         ) {
             when {
@@ -680,7 +680,7 @@ private fun CountryCodePicker(
     var editing by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF141821),
+        containerColor = Color(0xFF181818),
         title = {
             Text(
                 if (editing) "输入区号（留空默认 +86）" else "选择区号",
@@ -762,7 +762,7 @@ private fun CountryCodeChip(
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .then(if (rightFocus != null) Modifier.focusProperties { right = rightFocus } else Modifier)
             .clip(RoundedCornerShape(d(12)))
-            .background(if (focused) Color(0x1AF2415A) else Color(0x0AFFFFFF))
+            .background(if (focused) Color(0x1AFFFFFF) else Color(0x0AFFFFFF))
             .border(
                 d(1.2f),
                 if (focused) Gold.Core.copy(alpha = 0.8f) else Color(0x14FFFFFF),
@@ -833,8 +833,8 @@ private fun InputField(
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            if (highlighted) Color(0xFF1A1418) else Ink.Surface,
-                            if (highlighted) Color(0xFF120F16) else Ink.Deep,
+                            if (highlighted) Color(0xFF161616) else Ink.Surface,
+                            if (highlighted) Color(0xFF101010) else Ink.Deep,
                         ),
                     ),
                 )
@@ -1007,7 +1007,7 @@ private fun SyncModeChoice(
                     .background(if (selected) Signal.Jade else Color(0x1AFFFFFF)),
                 contentAlignment = Alignment.Center,
             ) {
-                if (selected) Box(Modifier.size(d(8)).background(Paper.Pure, CircleShape))
+                if (selected) Box(Modifier.size(d(8)).background(Ink.Deep, CircleShape))
             }
             Spacer(Modifier.width(d(12)))
             Column(Modifier.weight(1f)) {
@@ -1078,14 +1078,14 @@ private fun SyncSwitchEntry(
                     .width(track)
                     .height(d(24))
                     .clip(RoundedCornerShape(d(12)))
-                    .background(if (enabled) Gold.Core else Color(0x2A303C)),
+                    .background(if (enabled) Gold.Core else Ink.SurfaceTop),
             ) {
                 Box(
                     Modifier
                         .padding(start = slide)
                         .size(d(20))
                         .clip(CircleShape)
-                        .background(if (enabled) Signal.Jade else Paper.Tertiary)
+                        .background(if (enabled) Ink.Deep else Paper.Tertiary)
                         .align(Alignment.CenterStart),
                 )
             }
@@ -1279,7 +1279,7 @@ private fun AccountCenter(
         val cloudCount = state.cloudFavorites + state.cloudHistory
         AlertDialog(
             onDismissRequest = { showSyncConfirm = false },
-            containerColor = Color(0xFF141821),
+            containerColor = Color(0xFF181818),
             title = {
                 Text("开启云同步", color = Paper.Pure, fontWeight = FontWeight.Bold)
             },
@@ -1335,7 +1335,7 @@ private fun AccountCenter(
     if (showSyncGateTip) {
         AlertDialog(
             onDismissRequest = { showSyncGateTip = false },
-            containerColor = Color(0xFF141821),
+            containerColor = Color(0xFF181818),
             title = { Text("需要先开启云同步", color = Paper.Pure, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
@@ -1370,7 +1370,7 @@ private fun IdentityCard(
     Box(
         modifier
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xFF171B25), Color(0xFF0B0E14))))
+            .background(Brush.verticalGradient(listOf(Color(0xFF1B1B1B), Color(0xFF0B0B0B))))
             .border(d(1f), Color(0x1FFFFFFF), shape),
     ) {
         Box(
@@ -1568,7 +1568,7 @@ private fun Avatar(url: String, nickname: String, size: androidx.compose.ui.unit
         Text(
             nickname.take(1).ifBlank { "红" },
             style = MaterialTheme.typography.headlineMedium,
-            color = Color.White,
+            color = Ink.Deep,
             fontWeight = FontWeight.Bold,
         )
         if (url.isNotBlank()) {
@@ -1784,7 +1784,7 @@ private fun AccountIntro(
 
 @Composable
 private fun CornerMarks() {
-    val color = Color(0x33E7BE7C)
+    val color = Color(0x33D7D7D7)
     val len = d(18)
     val thick = d(1.4f)
     // 四个角的 L 形细线

@@ -123,8 +123,11 @@ class ComposeActivity : ComponentActivity() {
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
         if (phone && !landscape) {
             WindowCompat.setDecorFitsSystemWindows(window, true)
-            WindowInsetsControllerCompat(window, window.decorView)
-                .show(WindowInsetsCompat.Type.systemBars())
+            // 返回竖屏、键盘收起或窗口重新获焦时，继续使用深色导航区与浅色手势指示。
+            WindowInsetsControllerCompat(window, window.decorView).apply {
+                isAppearanceLightNavigationBars = false
+                show(WindowInsetsCompat.Type.systemBars())
+            }
             return
         }
         WindowCompat.setDecorFitsSystemWindows(window, false)

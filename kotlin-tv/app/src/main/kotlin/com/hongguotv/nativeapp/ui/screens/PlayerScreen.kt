@@ -40,9 +40,9 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1110,7 +1110,7 @@ internal fun LandscapePlayerScreen(
                     .align(Alignment.Center)
                     .width(d(420))
                     .clip(RoundedCornerShape(d(20)))
-                    .background(Color(0xE610131A))
+                    .background(Color(0xE6121212))
                     .border(d(1f), Color(0x1FFFFFFF), RoundedCornerShape(d(20)))
                     .padding(d(26))
                     // 上下键在弹窗内循环，别再落到背后的播放控制条上。
@@ -1230,7 +1230,7 @@ internal fun LandscapePlayerScreen(
                             Text(
                                 cat.label,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) Color(0xFF1A1206) else Paper.Secondary,
+                                color = if (selected) Color(0xFF0C0C0C) else Paper.Secondary,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(d(99)))
@@ -1268,7 +1268,7 @@ internal fun LandscapePlayerScreen(
                             Text(
                                 "全 $episodeCount 集",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Paper.Pure,
+                                color = Ink.Deep,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(d(6)))
@@ -1313,8 +1313,8 @@ internal fun LandscapePlayerScreen(
                         .align(Alignment.BottomCenter)
                         .padding(bottom = d(40), start = ui.gutter, end = ui.gutter)
                         .clip(RoundedCornerShape(d(18)))
-                        .background(Color(0x9910141C))
-                        .border(d(1), Color(0x33E7BE7C), RoundedCornerShape(d(18)))
+                        .background(Color(0x99141414))
+                        .border(d(1), Color(0x33D7D7D7), RoundedCornerShape(d(18)))
                         .padding(horizontal = d(22), vertical = d(14)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1476,7 +1476,7 @@ internal fun LandscapePlayerScreen(
                             // 开关角标 = 小勾/小叉；设置角标 = 小螺丝（齿轮）。互不抢焦点。
                             DanmakuBadgeChip(
                                 badge = if (session.danmakuEnabled) Icons.Rounded.Check else Icons.Rounded.Close,
-                                badgeTint = if (session.danmakuEnabled) Color(0xFF43A047) else Color(0xFF9AA0AA),
+                                badgeTint = if (session.danmakuEnabled) Color(0xFFFAFAFA) else Color(0xFF9F9F9F),
                                 description = if (session.danmakuEnabled) "弹幕已开启" else "弹幕已关闭",
                             ) {
                                 session.toggleDanmaku()
@@ -1608,7 +1608,7 @@ internal fun LandscapePlayerScreen(
                         Icon(
                             Icons.Rounded.Schedule,
                             contentDescription = null,
-                            tint = Color(0xFF43A047),
+                            tint = Color(0xFFFAFAFA),
                             modifier = Modifier.size(d(14)),
                         )
                         Spacer(Modifier.width(d(4)))
@@ -1617,7 +1617,7 @@ internal fun LandscapePlayerScreen(
                             style = MaterialTheme.typography.labelMedium.copy(
                                 shadow = Shadow(color = Color(0x99000000), blurRadius = with(LocalDensity.current) { d(5).toPx() }),
                             ),
-                            color = Color(0xFFFF6B7E),
+                            color = Color(0xFFF2F2F2),
                         )
                     }
                 }
@@ -1675,7 +1675,7 @@ internal fun LandscapePlayerScreen(
                 Modifier
                     .align(Alignment.Center)
                     .clip(RoundedCornerShape(d(18)))
-                    .background(Color(0xE60A0C12))
+                    .background(Color(0xE60C0C0C))
                     .border(d(1f), Color(0x2AFFFFFF), RoundedCornerShape(d(18))),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -1695,11 +1695,23 @@ internal fun LandscapePlayerScreen(
             exit = slideOutHorizontally { it } + fadeOut(),
             modifier = Modifier.align(Alignment.CenterEnd),
         ) {
+            val selection = rememberEpisodeSelection(session.series.id, session.episodes.size, session.index)
+            val range = selection.indices
+            val grid = rememberLazyGridState()
+            LaunchedEffect(selection, selection.page) {
+                val offset = if (session.index in range) session.index - range.first else 0
+                grid.scrollToItem((offset / 6 - 1).coerceAtLeast(0) * 6)
+            }
+            val playSelected: (Int) -> Unit = { index ->
+                session.selectEpisode(index)
+                episodesOpen = false
+                poke()
+            }
             Column(
                 Modifier
                     .width(d(470))
                     .fillMaxHeight()
-                    .background(Color(0xF20B0E14))
+                    .background(Color(0xF20B0B0B))
                     .border(d(1f), Color(0x14FFFFFF), RoundedCornerShape(topStart = d(24), bottomStart = d(24)))
                     .padding(d(24)),
             ) {
@@ -1708,15 +1720,19 @@ internal fun LandscapePlayerScreen(
                     Spacer(Modifier.width(d(10)))
                     Text("${session.episodes.size} 集", style = MaterialTheme.typography.labelSmall, color = Paper.Tertiary)
                     Spacer(Modifier.weight(1f))
+                    EpisodeJump(selection.ranges, playSelected)
                     CircleAction(Icons.Rounded.Close, "关闭", d(38)) { episodesOpen = false }
                 }
-                Spacer(Modifier.height(d(16)))
+                EpisodeRangeTabs(selection)
+                Spacer(Modifier.height(if (selection.ranges.count > 1) 4.dp else d(10)))
                 LazyVerticalGrid(
+                    state = grid,
                     columns = GridCells.Fixed(6),
                     horizontalArrangement = Arrangement.spacedBy(d(8)),
                     verticalArrangement = Arrangement.spacedBy(d(8)),
                 ) {
-                    itemsIndexed(session.episodes) { index, _ ->
+                    items(range.count(), key = { range.first + it }) { local ->
+                        val index = range.first + local
                         EpisodeButton(
                             index = index,
                             active = index == session.index,
@@ -1727,14 +1743,10 @@ internal fun LandscapePlayerScreen(
                             },
                             focusRequester = when (index) {
                                 session.index -> episodeFocus
-                                0 -> episodeFirstFocus
+                                range.first -> episodeFirstFocus
                                 else -> null
                             },
-                            onClick = {
-                                session.selectEpisode(index)
-                                episodesOpen = false
-                                poke()
-                            },
+                            onClick = { playSelected(index) },
                         )
                     }
                 }
@@ -1763,7 +1775,7 @@ internal fun LandscapePlayerScreen(
                     .align(Alignment.Center)
                     .width(d(600))
                     .clip(RoundedCornerShape(d(22)))
-                    .background(Color(0xF20B0E14))
+                    .background(Color(0xF20B0B0B))
                     .border(d(1f), Color(0x1FFFFFFF), RoundedCornerShape(d(22)))
                     .padding(d(22)),
             ) {
@@ -2000,8 +2012,8 @@ private fun DebugOverlayPanel(info: PlaybackDebugInfo, modifier: Modifier = Modi
         modifier
             .width(d(920))
             .clip(RoundedCornerShape(d(12)))
-            .background(Color(0xD90B0E14))
-            .border(d(1), Color(0x33E7BE7C), RoundedCornerShape(d(12)))
+            .background(Color(0xD90B0B0B))
+            .border(d(1), Color(0x33D7D7D7), RoundedCornerShape(d(12)))
             .padding(horizontal = d(18), vertical = d(14)),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2142,7 +2154,7 @@ private fun EnterInfoCapsule(session: PlayerSession) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clip(RoundedCornerShape(d(20)))
-            .background(Color(0xE623252B))
+            .background(Color(0xE6252525))
             .border(d(1f), Color(0x1FFFFFFF), RoundedCornerShape(d(20)))
             .padding(horizontal = d(14), vertical = d(10)),
     ) {
@@ -2164,7 +2176,7 @@ private fun EnterInfoCapsule(session: PlayerSession) {
             Text(
                 "$qualityText $colorText",
                 style = MaterialTheme.typography.titleSmall,
-                color = Color(0xFFF2F3F5),
+                color = Color(0xFFF3F3F3),
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 softWrap = false,
@@ -2172,7 +2184,7 @@ private fun EnterInfoCapsule(session: PlayerSession) {
             Text(
                 videoSpecText,
                 style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFFA8ABB2),
+                color = Color(0xFFABABAB),
                 maxLines = 1,
                 softWrap = false,
             )
@@ -2185,7 +2197,7 @@ private fun EnterInfoCapsule(session: PlayerSession) {
             Text(
                 audioCodecText,
                 style = MaterialTheme.typography.titleSmall,
-                color = Color(0xFFF2F3F5),
+                color = Color(0xFFF3F3F3),
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 softWrap = false,
@@ -2193,7 +2205,7 @@ private fun EnterInfoCapsule(session: PlayerSession) {
             Text(
                 audioSpecText,
                 style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFFA8ABB2),
+                color = Color(0xFFABABAB),
                 maxLines = 1,
                 softWrap = false,
             )
@@ -2243,7 +2255,7 @@ private fun PlayPauseButton(
             Icon(
                 if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 if (playing) "暂停" else "播放",
-                tint = Color.White,
+                tint = Ink.Deep,
                 modifier = Modifier.size(d(24)),
             )
         }
@@ -2354,7 +2366,7 @@ private fun FrameBadgeChip(mode: VideoFrameMode, onClick: () -> Unit) {
                     .offset(x = d(9), y = d(9))
                     .size(d(12))
                     .clip(CircleShape)
-                    .background(Color(0xE60A0C12))
+                    .background(Color(0xE60C0C0C))
                     .border(d(0.8f), Color(0x66FFFFFF), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -2400,7 +2412,7 @@ private fun RotationBadgeChip(rotation: VideoRotation, onClick: () -> Unit) {
                     .offset(x = d(9), y = d(9))
                     .size(d(14))
                     .clip(CircleShape)
-                    .background(Color(0xE60A0C12))
+                    .background(Color(0xE60C0C0C))
                     .border(d(0.8f), Color(0x66FFFFFF), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -2444,7 +2456,7 @@ private fun DanmakuBadgeChip(
                     .offset(x = d(9), y = d(9))
                     .size(d(11))
                     .clip(CircleShape)
-                    .background(Color(0xE60A0C12))
+                    .background(Color(0xE60C0C0C))
                     .border(d(0.8f), Color(0x66FFFFFF), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -2482,14 +2494,14 @@ private fun SleepBadgeChip(on: Boolean, description: String, onClick: () -> Unit
                     .offset(x = d(9), y = d(9))
                     .height(d(12))
                     .clip(RoundedCornerShape(d(4)))
-                    .background(Color(0xE60A0C12))
+                    .background(Color(0xE60C0C0C))
                     .border(d(0.7f), Color(0x66FFFFFF), RoundedCornerShape(d(4)))
                     .padding(horizontal = d(2.5f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     if (on) "ON" else "OFF",
-                    color = if (on) Color(0xFF43A047) else Color(0xFF9AA0AA),
+                    color = if (on) Color(0xFFFAFAFA) else Color(0xFF9F9F9F),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 6.sp, fontWeight = FontWeight.Bold),
                 )
             }
@@ -2656,7 +2668,7 @@ private fun SleepTimerPanel(
                 .align(Alignment.Center)
                 .width(d(560))
                 .clip(RoundedCornerShape(d(22)))
-                .background(Color(0xF20B0E14))
+                .background(Color(0xF20B0B0B))
                 .border(d(1f), Color(0x1FFFFFFF), RoundedCornerShape(d(22)))
                 // 面板内部点击自己吃掉，不穿透到底层遮罩（否则手动点一下面板就关了）。
                 .pointerInput(Unit) { detectTapGestures(onTap = {}) }
@@ -2851,7 +2863,7 @@ private fun SleepTimerPanel(
                 Text(
                     if (state.active) state.summaryText else "未设置",
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (state.active) Color(0xFF43A047) else Paper.Secondary,
+                    color = if (state.active) Color(0xFFFAFAFA) else Paper.Secondary,
                 )
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.focusRequester(closeBtn)) {
@@ -3032,7 +3044,7 @@ private fun SeekBar(
 @Composable
 private fun StartupKeyHint(key: String, label: String, accent: Boolean = false) {
     val keyColor = if (accent) Gold.Bright else Paper.Pure
-    val capBg = if (accent) Color(0x33E7BE7C) else Ink.SurfaceTop
+    val capBg = if (accent) Color(0x33D7D7D7) else Ink.SurfaceTop
     val capBorder = if (accent) Gold.Core else Ink.Line
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
@@ -3154,7 +3166,7 @@ private fun StartupProgressRail(count: Int, current: Int) {
                             when {
                                 active -> Gold.Bright
                                 loaded -> Gold.Bright.copy(alpha = 0.66f)
-                                else -> Color(0xFFFFF4DE).copy(alpha = 0.07f + 0.58f * beam)
+                                else -> Color(0xFFF5F5F5).copy(alpha = 0.07f + 0.58f * beam)
                             }
                         ),
                 )
@@ -3193,7 +3205,7 @@ private fun EpisodeButton(
         Text(
             (index + 1).toString(),
             style = MaterialTheme.typography.labelLarge,
-            color = if (active || focused) Color.White else Paper.Secondary,
+            color = when { active -> Ink.Deep; focused -> Color.White; else -> Paper.Secondary },
             modifier = Modifier.align(Alignment.Center),
         )
         // 观看进度：底部一条细线标出已看比例。只看过一点（<3%）不画，避免一格小点干扰数字。
@@ -3205,7 +3217,7 @@ private fun EpisodeButton(
                     .fillMaxWidth(progress.coerceIn(0f, 1f))
                     .height(d(2))
                     .clip(RoundedCornerShape(d(99)))
-                    .background(if (active || focused) Gold.Bright else Rouge.Bright.copy(0.8f)),
+                    .background(if (active) Ink.Deep else Rouge.Bright.copy(0.8f)),
             )
         }
     }
@@ -3218,30 +3230,7 @@ private fun EpisodeButtonPlaceholder() = Unit
 private val Series.hasStartupBadges: Boolean
     get() = badgeInfo.isUsable || rank > 0 || heat.isNotBlank()
 
-/**
- * 解析官方下发的 hex 颜色为 Compose Color。
- * 兼容 #RRGGBB / #AARRGGBB / 无 # 前缀；非法值返回 null 交给调用方兜底色。
- */
-private fun parseBadgeColor(raw: String): Color? {
-    val hex = raw.trim().removePrefix("#")
-    if (hex.length != 6 && hex.length != 8) return null
-    if (hex.any { it !in '0'..'9' && it !in 'a'..'f' && it !in 'A'..'F' }) return null
-    return runCatching {
-        if (hex.length == 6) {
-            Color(0xFF000000L or hex.toLong(16))
-        } else {
-            Color(hex.toLong(16))
-        }
-    }.getOrNull()
-}
-
-/**
- * 第一层剧名下方的角标行。
- * - 运营角标（爆剧/上新）：官方 bgColor 渐变 + 官方 textColor（空则白字），无数据时整块隐藏。
- * - 榜单角标（rank>0）：金色描边胶囊「榜 No.N」。
- * - 热度角标（heat 非空）：半透明胶囊，文字截断到 12 字。
- * 三者按是否有值依次排列，间距收紧，缺项不留空档。
- */
+/** 保留运营角标的标题，颜色统一跟随播放器主题。 */
 @Composable
 private fun StartupBadgeRow(series: Series) {
     val badge = series.badgeInfo
@@ -3252,29 +3241,21 @@ private fun StartupBadgeRow(series: Series) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(d(8)),
     ) {
-        // 运营角标：用官方 3 色渐变（#FF6868→#FF4C6DF7→#EFB662），文字色为空兜底白色。
         if (badge.isUsable) {
-            val colors = badge.bgColors.mapNotNull(::parseBadgeColor)
-            val bgBrush = when {
-                colors.size >= 2 -> Brush.horizontalGradient(colors)
-                colors.size == 1 -> Brush.horizontalGradient(listOf(colors[0], colors[0]))
-                else -> null
-            }
-            val textColor = parseBadgeColor(badge.textColor) ?: Color.White
             Text(
                 badge.text.take(8),
                 style = chipTextStyle,
-                color = textColor,
+                color = Ink.Deep,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 modifier = Modifier
                     .clip(chipShape)
-                    .then(if (bgBrush != null) Modifier.background(bgBrush) else Modifier.background(Rouge.Core))
+                    .background(Paper.Primary)
                     .padding(horizontal = d(8), vertical = d(3)),
             )
         }
 
-        // 榜单角标：金色描边，突出「No.1」。
+        // 榜单角标：浅色描边，突出「No.1」。
         if (series.rank > 0) {
             Text(
                 "榜 No.${series.rank}",
@@ -3284,7 +3265,7 @@ private fun StartupBadgeRow(series: Series) {
                 maxLines = 1,
                 modifier = Modifier
                     .clip(chipShape)
-                    .background(Color(0x1AF7DCA9))
+                    .background(Color(0x1AE0E0E0))
                     .border(d(1), Gold.Core.copy(0.7f), chipShape)
                     .padding(horizontal = d(8), vertical = d(3)),
             )

@@ -14,7 +14,8 @@ import androidx.compose.ui.unit.sp
 fun hongguoTypography(scale: Float): Typography {
     val s = scale.coerceIn(0.72f, 2.4f)
     fun style(size: Float, weight: FontWeight, tracking: Float = 0f, height: Float = 1.28f) = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = FontFamily.SansSerif,
+        fontFeatureSettings = "tnum",
         fontWeight = weight,
         fontSize = (size * s).sp,
         lineHeight = (size * s * height).sp,

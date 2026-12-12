@@ -364,8 +364,8 @@ internal fun CalendarPoster(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .clip(RoundedCornerShape(d(999)))
-                    .background(if (item.subscribed) Color(0x12FFFFFF) else Color(0x22FFB300))
-                    .border(d(1f), if (item.subscribed) Color.Transparent else Color(0x80FFB300), RoundedCornerShape(d(999)))
+                    .background(if (item.subscribed) Color(0x12FFFFFF) else Color(0x22DCDCDC))
+                    .border(d(1f), if (item.subscribed) Color.Transparent else Color(0x80DCDCDC), RoundedCornerShape(d(999)))
                     .clickable { onReserveRequest() }
                     .padding(horizontal = d(18), vertical = d(5)),
             )

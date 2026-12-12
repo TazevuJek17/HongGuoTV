@@ -85,8 +85,8 @@ import com.hongguotv.nativeapp.ui.theme.d
 import com.hongguotv.nativeapp.ui.theme.ui
 
 /** 票根纸色：比纯白暖一档，印二维码不会反白刺眼，也和全局 Paper 色系对得上。 */
-private val TicketPaper = Color(0xFFF6F1E7)
-private val QrInk = Color(0xFF0B0D12)
+private val TicketPaper = Color(0xFFF1F1F1)
+private val QrInk = Color(0xFF0B0B0B)
 
 /**
  * 投播页。
@@ -323,7 +323,7 @@ private fun BreathingDot(color: Color, active: Boolean) {
 @Composable
 private fun TicketQr(state: CastState) {
     val bitmap = rememberQrImage(state.url)
-    val notch = Color(0xFF07080D)
+    val notch = Color(0xFF080808)
     Box {
         Column(
             Modifier
@@ -583,7 +583,7 @@ private fun CandidateDialog(
                 .fillMaxWidth(0.82f)
                 .widthIn(max = d(980))
                 .clip(RoundedCornerShape(d(26)))
-                .background(Brush.verticalGradient(listOf(Color(0xFF171B24), Color(0xFF0C0F17))))
+                .background(Brush.verticalGradient(listOf(Color(0xFF191919), Color(0xFF0F0F0F))))
                 .border(d(1f), Gold.Core.copy(alpha = 0.22f), RoundedCornerShape(d(26)))
                 .padding(d(26)),
         ) {

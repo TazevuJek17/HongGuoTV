@@ -560,7 +560,7 @@ fun HongguoApp(vm: AppViewModel) {
                     // 启动播放门控：feed 就绪前显示启动态，不闪首页、不加载首页数据。
                     LoadingState(label = "正在准备推荐…")
                 } else Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().padding(bottom = if (phoneLayout) 72.dp else 0.dp)) {
+                    Box(Modifier.fillMaxSize().padding(bottom = if (phoneLayout) 64.dp else 0.dp)) {
                     MainTabContent(
                         tab = tab,
                         vm = vm,

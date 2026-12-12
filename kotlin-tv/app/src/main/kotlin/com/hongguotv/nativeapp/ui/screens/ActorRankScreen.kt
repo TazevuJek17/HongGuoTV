@@ -320,8 +320,8 @@ private fun PodiumActor(
 ) {
     val accent = when (entry.rank) {
         1 -> Gold.Bright
-        2 -> Color(0xFFDCE2ED)
-        else -> Color(0xFFE4B08A)
+        2 -> Color(0xFFDCDCDC)
+        else -> Color(0xFFB9B9B9)
     }
     FocusSurface(
         onClick = onClick,
@@ -440,7 +440,7 @@ private fun ActorCell(
                     Modifier
                         .align(Alignment.TopStart)
                         .clip(RoundedCornerShape(d(7)))
-                        .background(Color(0xE60A0C12))
+                        .background(Color(0xE60C0C0C))
                         .padding(horizontal = d(6), vertical = d(2)),
                 ) {
                     Text(
@@ -511,7 +511,7 @@ private fun ActorAvatar(
     if (url.isBlank()) {
         Box(
             modifier.background(
-                Brush.linearGradient(listOf(Color(0xFF2B3448), Color(0xFF151A24))),
+                Brush.linearGradient(listOf(Color(0xFF343434), Color(0xFF1A1A1A))),
                 CircleShape,
             ),
             contentAlignment = Alignment.Center,

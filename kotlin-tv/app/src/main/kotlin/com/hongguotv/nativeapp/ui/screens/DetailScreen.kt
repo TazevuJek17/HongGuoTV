@@ -878,7 +878,7 @@ private fun SeasonChip(
                 when {
                     current -> Brush.horizontalGradient(listOf(Rouge.Bright, Rouge.Deep))
                     // 待上线季用暖色底 + 虚线感描边，和可播季一眼区分。
-                    entry.upcoming -> SolidColor(if (focused) Color(0x4DFFB300) else Color(0x22FFB300))
+                    entry.upcoming -> SolidColor(if (focused) Color(0x4DDCDCDC) else Color(0x22DCDCDC))
                     focused -> SolidColor(Color(0x2EFFFFFF))
                     else -> SolidColor(Color(0x12FFFFFF))
                 },
@@ -888,7 +888,7 @@ private fun SeasonChip(
                 when {
                     focused -> Rouge.Bright
                     current -> Color.Transparent
-                    entry.upcoming -> Color(0x80FFB300)
+                    entry.upcoming -> Color(0x80DCDCDC)
                     else -> Color(0x1FFFFFFF)
                 },
                 RoundedCornerShape(d(999)),
@@ -908,7 +908,7 @@ private fun SeasonChip(
             color = when {
                 current -> inkOnAccent
                 focused -> Paper.Pure
-                entry.upcoming -> Color(0xFFFFB300)
+                entry.upcoming -> Color(0xFFDCDCDC)
                 else -> Paper.Secondary
             },
             fontWeight = if (current || entry.upcoming) FontWeight.SemiBold else FontWeight.Normal,
@@ -981,7 +981,7 @@ private fun ExpandToggleInline(
             .focusDownTo(downFocus)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(d(8)))
-            .background(if (focused) Color(0x33F2415A) else Color.Transparent)
+            .background(if (focused) Color(0x33FFFFFF) else Color.Transparent)
             .border(
                 d(1.2f),
                 if (focused) Rouge.Bright else Color.Transparent,
@@ -1027,8 +1027,8 @@ private fun EpisodeCell(
             .clip(RoundedCornerShape(d(9)))
             .background(
                 when {
-                    focused -> Color(0x33F2415A)
-                    current -> Color(0x1FF2415A)
+                    focused -> Color(0x33FFFFFF)
+                    current -> Color(0x1FFFFFFF)
                     else -> Color(0x0FFFFFFF)
                 },
             )

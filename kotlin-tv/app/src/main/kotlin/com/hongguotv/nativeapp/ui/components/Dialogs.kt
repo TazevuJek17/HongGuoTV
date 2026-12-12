@@ -80,7 +80,7 @@ fun AppDialog(
             Modifier
                 .widthIn(min = d(420), max = d(560))
                 .clip(RoundedCornerShape(d(24)))
-                .background(Brush.verticalGradient(listOf(Color(0xFF171B24), Color(0xFF0E1118))))
+                .background(Brush.verticalGradient(listOf(Color(0xFF191919), Color(0xFF121212))))
                 .border(d(1f), Color(0x26FFFFFF), RoundedCornerShape(d(24)))
                 .padding(d(30)),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -144,7 +144,7 @@ fun ChoiceDialog(
             Modifier
                 .widthIn(min = d(360), max = d(460))
                 .clip(RoundedCornerShape(d(24)))
-                .background(Brush.verticalGradient(listOf(Color(0xFF171B24), Color(0xFF0E1118))))
+                .background(Brush.verticalGradient(listOf(Color(0xFF191919), Color(0xFF121212))))
                 .border(d(1f), Color(0x26FFFFFF), RoundedCornerShape(d(24)))
                 .padding(d(26)),
         ) {
@@ -254,7 +254,7 @@ fun SliderDialog(
             Modifier
                 .widthIn(min = d(360), max = d(480))
                 .clip(RoundedCornerShape(d(24)))
-                .background(Brush.verticalGradient(listOf(Color(0xFF171B24), Color(0xFF0E1118))))
+                .background(Brush.verticalGradient(listOf(Color(0xFF191919), Color(0xFF121212))))
                 .border(d(1f), Color(0x26FFFFFF), RoundedCornerShape(d(24)))
                 .padding(d(26)),
         ) {
@@ -370,7 +370,7 @@ fun ToastHost(message: String?, modifier: Modifier = Modifier) {
         Row(
             Modifier
                 .clip(RoundedCornerShape(d(999)))
-                .background(Color(0xE6141820))
+                .background(Color(0xE6181818))
                 .border(d(1f), Color(0x1FFFFFFF), RoundedCornerShape(d(999)))
                 .padding(horizontal = d(20), vertical = d(11)),
             verticalAlignment = Alignment.CenterVertically,
@@ -411,7 +411,7 @@ fun LoginPromptDialog(
 @Composable
 fun LoadingOverlay(label: String, visible: Boolean) {
     AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut()) {
-        Box(Modifier.fillMaxSize().background(Color(0x99040508)), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Color(0x99050505)), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 PulseDots()
                 Spacer(Modifier.height(d(16)))

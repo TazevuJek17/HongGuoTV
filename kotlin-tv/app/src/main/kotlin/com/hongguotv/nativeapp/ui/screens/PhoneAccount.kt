@@ -10,7 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -48,28 +48,28 @@ internal fun PhoneAccountPanel(
     var chooseMode by remember { mutableStateOf(false) }
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = 84.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 72.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("我的", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Text(if (state.signedIn) state.nickname.ifBlank { "红果用户" } else "收藏好剧，下次接着看", color = Paper.Tertiary, style = MaterialTheme.typography.bodyMedium)
             }
-            IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, "设置") }
+            IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "设置") }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(Triple("观看历史", library.history.size, LibraryTab.HISTORY), Triple("我的收藏", library.favorites.size, LibraryTab.FAVORITES), Triple("我的预约", library.reservations.size, LibraryTab.RESERVATIONS)).forEach { (label, count, tab) ->
                 Card(onClick = { onOpenLibrary(tab) }, modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Ink.Surface)) {
                     Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(count.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text(label, style = MaterialTheme.typography.labelMedium, color = Paper.Secondary, maxLines = 1)
                     }
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().background(Ink.Surface, RoundedCornerShape(20.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxWidth().background(Ink.Surface, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (state.signedIn) {
                 Text("账号与同步", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (!state.syncEnabled) Box {
@@ -88,28 +88,28 @@ internal fun PhoneAccountPanel(
                         colors = SwitchDefaults.colors(checkedThumbColor = Ink.Deep, checkedTrackColor = Rouge.Core))
                 }
                 if (state.syncStatus.isNotBlank()) Text(state.syncStatus, color = Paper.Secondary)
-                OutlinedButton(onClick = onSyncNow, enabled = state.syncEnabled && !state.syncBusy, modifier = Modifier.fillMaxWidth()) { Text(if (state.syncBusy) "正在同步…" else "立即同步") }
+                OutlinedButton(shape = RoundedCornerShape(12.dp), onClick = onSyncNow, enabled = state.syncEnabled && !state.syncBusy, modifier = Modifier.fillMaxWidth()) { Text(if (state.syncBusy) "正在同步…" else "立即同步") }
                 TextButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("退出登录") }
             } else {
                 Text(if (state.mode == LoginMode.PHONE) "手机验证登录" else "扫码登录", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (state.mode == LoginMode.PHONE) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = state.countryCode, onValueChange = onCountryCode, label = { Text("区号") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true, modifier = Modifier.width(82.dp))
-                        OutlinedTextField(value = state.phone, onValueChange = onPhone, label = { Text("手机号") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true, modifier = Modifier.weight(1f), enabled = !state.verifying)
+                        OutlinedTextField(shape = RoundedCornerShape(12.dp), value = state.countryCode, onValueChange = onCountryCode, label = { Text("区号") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true, modifier = Modifier.width(82.dp))
+                        OutlinedTextField(shape = RoundedCornerShape(12.dp), value = state.phone, onValueChange = onPhone, label = { Text("手机号") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true, modifier = Modifier.weight(1f), enabled = !state.verifying)
                     }
-                    OutlinedTextField(value = state.code, onValueChange = onCode, label = { Text("验证码") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), singleLine = true, modifier = Modifier.fillMaxWidth(), enabled = !state.verifying)
+                    OutlinedTextField(shape = RoundedCornerShape(12.dp), value = state.code, onValueChange = onCode, label = { Text("验证码") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), singleLine = true, modifier = Modifier.fillMaxWidth(), enabled = !state.verifying)
                     state.phoneError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                    OutlinedButton(onClick = onSendCode, enabled = state.phoneValid && !state.sending && state.countdown == 0, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(shape = RoundedCornerShape(12.dp), onClick = onSendCode, enabled = state.phoneValid && !state.sending && state.countdown == 0, modifier = Modifier.fillMaxWidth()) {
                         Text(when { state.sending -> "正在发送…"; state.countdown > 0 -> "${state.countdown} 秒后重新获取"; else -> "获取验证码" })
                     }
-                    Button(onClick = onVerify, enabled = state.phoneValid && state.codeValid && !state.verifying, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(if (state.verifying) "正在验证…" else "登录") }
+                    Button(shape = RoundedCornerShape(12.dp), onClick = onVerify, enabled = state.phoneValid && state.codeValid && !state.verifying, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(if (state.verifying) "正在验证…" else "登录") }
                     TextButton(onClick = { onSwitchMode(LoginMode.QR); onLogin() }, modifier = Modifier.fillMaxWidth()) { Text("改用扫码登录", color = Paper.Secondary) }
                 } else {
                     val bitmap = remember(state.qrBitmap) { state.qrBitmap?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
                     if (bitmap != null) Image(bitmap.asImageBitmap(), "登录二维码", Modifier.size(200.dp).align(Alignment.CenterHorizontally).background(Paper.Pure))
                     else if (state.qrLoading) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
                     Text(state.qrHint, color = Paper.Secondary, style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = onLogin, modifier = Modifier.fillMaxWidth()) { Text("刷新二维码") }
+                    OutlinedButton(shape = RoundedCornerShape(12.dp), onClick = onLogin, modifier = Modifier.fillMaxWidth()) { Text("刷新二维码") }
                     TextButton(onClick = { onResetPhone(); onSwitchMode(LoginMode.PHONE) }, modifier = Modifier.fillMaxWidth()) { Text("改用手机验证") }
                 }
                 state.message?.let { Text(it, color = Paper.Secondary, style = MaterialTheme.typography.bodySmall) }

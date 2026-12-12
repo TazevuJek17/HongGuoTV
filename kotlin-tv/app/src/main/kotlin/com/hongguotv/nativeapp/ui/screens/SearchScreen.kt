@@ -133,7 +133,7 @@ fun SearchScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = ui.gutter, end = ui.gutter, top = d(26)),
+                    .padding(start = ui.gutter, end = ui.gutter, top = if (ui.phone) 16.dp else d(26)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // 原来的返回按钮改成键盘开关：返回交给遥控器返回键，位置让给更常用的输入。
@@ -193,7 +193,7 @@ fun SearchScreen(
                         state = gridState,
                         columns = GridCells.Fixed(ui.gridColumns()),
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = ui.gutter, end = ui.gutter, top = d(18), bottom = d(190)),
+                        contentPadding = PaddingValues(start = ui.gutter, end = ui.gutter, top = d(18), bottom = if (ui.phone) 24.dp else d(190)),
                         horizontalArrangement = Arrangement.spacedBy(d(16)),
                         verticalArrangement = Arrangement.spacedBy(d(24)),
                     ) {
@@ -282,9 +282,9 @@ private fun SearchField(
     Row(
         modifier
             .height(d(52))
-            .clip(RoundedCornerShape(d(999)))
+            .clip(RoundedCornerShape(if (ui.phone) 12.dp else d(999)))
             .background(if (focused) Color(0x1FFFFFFF) else Color(0x0DFFFFFF))
-            .border(d(1.4f), if (focused) Rouge.Bright else Ink.LineSoft, RoundedCornerShape(d(999)))
+            .border(d(1.4f), if (focused) Rouge.Bright else Ink.LineSoft, RoundedCornerShape(if (ui.phone) 12.dp else d(999)))
             .padding(horizontal = if (ui.phone) 12.dp else d(20)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -343,7 +343,7 @@ private fun IdleSearchBody(
     Column(
         Modifier
             .fillMaxSize()
-            .padding(start = ui.gutter, end = ui.gutter, top = d(26)),
+            .padding(start = ui.gutter, end = ui.gutter, top = if (ui.phone) 16.dp else d(26)),
         verticalArrangement = Arrangement.spacedBy(d(26)),
     ) {
         if (state.suggestions.isNotEmpty()) {
@@ -428,7 +428,7 @@ private fun KeyboardPanel(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color(0xF210131A), Color(0xFA080A10))))
+            .background(Brush.verticalGradient(listOf(Color(0xF2121212), Color(0xFA0A0A0A))))
             .border(d(1f), Color(0x1FFFFFFF), RoundedCornerShape(topStart = d(26), topEnd = d(26)))
             .padding(horizontal = d(40), vertical = d(18)),
         horizontalAlignment = Alignment.CenterHorizontally,

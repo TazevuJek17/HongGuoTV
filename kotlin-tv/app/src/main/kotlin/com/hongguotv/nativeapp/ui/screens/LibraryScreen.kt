@@ -210,9 +210,9 @@ fun LibraryScreen(
                         false
                     }
                 },
-            contentPadding = PaddingValues(start = ui.gutter, end = ui.gutter, top = d(96), bottom = d(60)),
-            horizontalArrangement = Arrangement.spacedBy(d(16)),
-            verticalArrangement = Arrangement.spacedBy(d(24)),
+            contentPadding = PaddingValues(start = ui.gutter, end = ui.gutter, top = if (ui.phone) 72.dp else d(96), bottom = if (ui.phone) 24.dp else d(60)),
+            horizontalArrangement = Arrangement.spacedBy(if (ui.phone) 8.dp else d(16)),
+            verticalArrangement = Arrangement.spacedBy(if (ui.phone) 16.dp else d(24)),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column {
@@ -248,7 +248,7 @@ fun LibraryScreen(
                     }
                     Spacer(Modifier.height(d(16)))
                     // 一级分区：三个大胶囊。
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(d(12))) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(if (ui.phone) 8.dp else d(12))) {
                         LibraryTab.entries.forEachIndexed { index, item ->
                             SelectChip(
                                 text = "${item.label}  ${
@@ -266,22 +266,23 @@ fun LibraryScreen(
                         }
                     }
                     Spacer(Modifier.height(d(12)))
-                    // 二级筛选：细胶囊 + 左侧引导线，视觉上与主分区分层。
+                    // 手机小屏允许横滑，保留最右侧的新剧预约入口。
                     Row(
+                        modifier = if (ui.phone) Modifier.horizontalScroll(rememberScrollState()) else Modifier,
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(d(8)),
                     ) {
-                        Box(Modifier.width(d(2)).height(d(16)).background(Gold.Core.copy(alpha = 0.6f)))
+                        if (!ui.phone) Box(Modifier.width(d(2)).height(d(16)).background(Gold.Core.copy(alpha = 0.6f)))
                         when (current) {
                             LibraryTab.HISTORY -> HistoryFilter.entries.forEachIndexed { index, f ->
                                 SelectChip(
-                                    text = f.label, selected = historyFilter == index,
+                                    text = f.label, secondary = true, selected = historyFilter == index,
                                     onClick = { historyFilter = index }, accent = Gold.Core,
                                 )
                             }
                             LibraryTab.FAVORITES -> FavoriteFilter.entries.forEachIndexed { index, f ->
                                 SelectChip(
-                                    text = f.label, selected = favoriteFilter == index,
+                                    text = f.label, secondary = true, selected = favoriteFilter == index,
                                     onClick = { favoriteFilter = index }, accent = Gold.Core,
                                 )
                             }
@@ -294,7 +295,7 @@ fun LibraryScreen(
                                         ReservationFilter.UPCOMING -> "${f.label} · $upcomingCount"
                                     }
                                     SelectChip(
-                                        text = chipText, selected = reservationFilter == index,
+                                        text = chipText, secondary = true, selected = reservationFilter == index,
                                         onClick = { reservationFilter = index }, accent = Gold.Core,
                                     )
                                 }

@@ -45,7 +45,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.selection.toggleable
@@ -731,12 +730,7 @@ fun PortraitPlayerScreen(
             // 竖屏源的选集面板：从底部弹出、覆盖画面下半，替掉原来那行常驻把手。
             if (episodesOpen) {
                 val selection = rememberEpisodeSelection(session.series.id, session.episodes.size, session.index)
-                val range = selection.indices
-                val grid = rememberLazyGridState()
-                LaunchedEffect(selection, selection.page) {
-                    val offset = if (session.index in range) session.index - range.first else 0
-                    grid.scrollToItem((offset / 6 - 1).coerceAtLeast(0) * 6)
-                }
+                val grid = rememberEpisodeGrid(selection, session.index)
                 val playSelected: (Int) -> Unit = { index ->
                     session.selectEpisode(index)
                     episodesOpen = false
@@ -776,7 +770,7 @@ fun PortraitPlayerScreen(
                                 .padding(horizontal = d(10), vertical = d(4)),
                         )
                     }
-                    EpisodeRangeTabs(selection)
+                    EpisodeRangeTabs(selection) { grid.requestScrollToItem(it) }
                     Spacer(Modifier.height(if (selection.ranges.count > 1) 4.dp else d(10)))
                     LazyVerticalGrid(
                         state = grid,
@@ -785,8 +779,7 @@ fun PortraitPlayerScreen(
                         verticalArrangement = Arrangement.spacedBy(d(6)),
                         modifier = Modifier.fillMaxWidth().weight(1f),
                     ) {
-                        items(range.count(), key = { range.first + it }) { local ->
-                            val i = range.first + local
+                        items(selection.ranges.total) { i ->
                             val active = i == session.index
                             Box(
                                 Modifier

@@ -61,4 +61,40 @@ class EpisodeRangesTest {
         assertEquals(0, groups.parseEpisode("1"))
         assertEquals(999, groups.parseEpisode("1000"))
     }
+
+    @Test fun continuousGridUsesAbsoluteIndicesAcrossRangeBoundaries() {
+        for (total in listOf(31, 60, 67, 121, 195, 300, 301, 500, 501, 1000, 1001, 10000)) {
+            val ranges = EpisodeRanges(total)
+            for (columns in 3..12) {
+                for (page in 0 until ranges.count) {
+                    val first = ranges.indices(page).first
+                    val rowStart = first / columns * columns
+                    assertEquals(page, ranges.visiblePage(rowStart, columns, false))
+                    if (page > 0) assertEquals(page - 1, ranges.visiblePage(rowStart - columns, columns, false))
+                }
+                assertEquals(ranges.count - 1, ranges.visiblePage(total - 25, columns, true))
+            }
+        }
+    }
+
+    @Test fun crossingFiftyKeepsBothEpisodesOnTheSameRow() {
+        val ranges = EpisodeRanges(195)
+        assertEquals(0, ranges.visiblePage(42, 6, false))
+        assertEquals(1, ranges.visiblePage(48, 6, false))
+        assertEquals(0, ranges.visiblePage(42, 6, false))
+        assertEquals(2, ranges.visiblePage(96, 6, false))
+        assertEquals(3, ranges.visiblePage(150, 6, false))
+    }
+
+    @Test fun shortTailKeepsTappedGroupUntilUserScrollsAgain() {
+        val selection = EpisodeSelection(EpisodeRanges(72), 0)
+        assertEquals(30, selection.jump(1))
+        selection.onViewport(2, false)
+        assertEquals(1, selection.page)
+        assertEquals(60, selection.jump(2))
+        assertEquals(2, selection.page)
+        selection.onViewport(1, true)
+        selection.onViewport(0, false)
+        assertEquals(0, selection.page)
+    }
 }

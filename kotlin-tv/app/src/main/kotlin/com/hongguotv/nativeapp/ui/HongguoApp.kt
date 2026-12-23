@@ -704,9 +704,9 @@ fun HongguoApp(vm: AppViewModel) {
                     onFavorite = { state.detail.series?.let { vm.toggleFavorite(it) } },
                     onSeries = { series ->
                         // 从季签切换时把光标留在新季上；从相关推荐进来则按常规落在播放键。
-                        pendingSeasonFocus = series.id
+                        pendingSeasonFocus = if (phoneLayout) null else series.id
                         vm.openDetail(series)
-                        route = Route.Detail(series.id, series)
+                        route = Route.Detail(series.id, series, from = target.from)
                     },
                     onReserve = { entry -> vm.toggleSeasonReserve(entry) },
                     reserved = state.detail.reserved,

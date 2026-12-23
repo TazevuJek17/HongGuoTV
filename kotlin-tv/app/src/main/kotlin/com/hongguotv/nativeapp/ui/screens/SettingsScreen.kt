@@ -1453,7 +1453,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.networkPanel(
     item {
         SettingRow(
             title = "接口版本",
-            description = "点击检测是否有新版本",
+            description = "检查上游数据脚本，不会升级应用",
             value = script.manualHint ?: scriptVersionLabel(script),
             onClick = { vm.checkScriptUpdateManually() },
         )
@@ -1657,7 +1657,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.aboutPanel(
     item {
         SettingRow(
             title = "检查更新",
-            description = "检查官方发布通道，可直接下载并安装新版",
+            description = "仅检查红果Go手机版发布的安装包",
             value = "检查",
             onClick = { vm.openUpdateDialog() },
         )
@@ -1684,7 +1684,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.aboutPanel(
             description = "GPL-3.0-only · 点击访问仓库",
             value = "查看",
             onClick = {
-                val url = "https://github.com/xycvip/HongGuoTV"
+                val url = com.hongguotv.core.AppUpdate.PROJECT
                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 val opened = runCatching { context.startActivity(intent) }.isSuccess
                 if (!opened) {

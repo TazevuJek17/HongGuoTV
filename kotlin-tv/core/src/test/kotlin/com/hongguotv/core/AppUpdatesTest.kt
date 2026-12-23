@@ -11,47 +11,44 @@ import java.security.MessageDigest
 
 class AppUpdatesTest {
     private val bytes = "signed-apk-test-bytes".toByteArray()
-    private fun json() = JSONObject().put("schema", 1).put("packageName", "com.x.hongguotv")
-        .put("versionCode", 10001).put("versionName", "0.9.0+1").put("minSdk", 26).put("tag", "hongguotv-v0.9.0+1")
-        .put("apk", JSONObject().put("name", "HongguoTV-0.9.0-build.1.apk").put("size", bytes.size)
-            .put("sha256", MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }))
-    private fun update() = AppUpdate.parse(json().toString())
+    private fun asset() = JSONObject().put("name", "Go.apk").put("size", bytes.size).put("state", "uploaded")
+        .put("browser_download_url", "https://github.com/TazevuJek17/HongGuoTV/releases/download/phone-v2.2.2-42/Go.apk")
+        .put("digest", "sha256:" + MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) })
+    private fun release(apk: JSONObject = asset()) = JSONObject().put("tag_name", "phone-v2.2.2-42")
+        .put("draft", false).put("prerelease", false)
+        .put("body", "包名为 `com.x.hongguotv.review`，versionCode 为 `2026121242`")
+        .put("assets", org.json.JSONArray().put(apk))
+    private fun update() = AppUpdate.parse(release())
     private fun withFile(block: (File) -> Unit) {
         val dir = Files.createTempDirectory("update-test").toFile()
         try { block(File(dir, "update.apk")) } finally { dir.deleteRecursively() }
     }
+
     @Test fun onlyHigherCompatibleVersionsAreUpdates() {
-        val update = update()
-        assertTrue(update.newerThan(9, 26)); assertFalse(update.newerThan(10001, 36)); assertFalse(update.newerThan(10002, 36)); assertFalse(update.newerThan(9, 25))
+        val info = update()
+        assertEquals("2.2.2-phone.42", info.versionName)
+        assertTrue(info.newerThan(2026121237, 23))
+        assertFalse(info.newerThan(2026121242, 36))
+        assertFalse(info.newerThan(2026121343, 36))
+        assertFalse(info.newerThan(1, 22))
     }
-    @Test fun downloadUrlUsesOnlyFixedRepositoryAndValidatedNames() {
-        assertEquals("https://github.com/xycvip/AppDownload/releases/download/hongguotv-v0.9.0+1/HongguoTV-0.9.0-build.1.apk", update().downloadUrl)
-        for (value in listOf("../../bad.apk", "evil.apk", "https://example.com/evil.apk", "HongguoTV-1/2.apk", "hongguotv-kotlin-0.9.0-build.1-android8.apk")) {
-            val o = json(); o.getJSONObject("apk").put("name", value)
-            assertThrows(IllegalArgumentException::class.java) { AppUpdate.parse(o.toString()) }
+
+    @Test fun rejectOtherChannelsAndIncompleteMetadata() {
+        for (r in listOf(release().put("draft", true), release().put("prerelease", true),
+            release().put("tag_name", "hongguotv-v9.9.9"), release().put("tag_name", "hongguotv-bate-v9"),
+            release().put("body", "`com.x.hongguotv` versionCode=`2099123199`"),
+            release().put("body", "`com.x.hongguotv.review`"), release().put("assets", org.json.JSONArray()),
+            release().put("assets", org.json.JSONArray().put(asset()).put(asset())))) {
+            assertThrows(Exception::class.java) { AppUpdate.parse(r) }
         }
-        assertThrows(IllegalArgumentException::class.java) { AppUpdate.parse(json().put("tag", "../../other").toString()) }
     }
-    @Test fun rejectOtherPackageAndInvalidSchema() {
-        assertThrows(IllegalArgumentException::class.java) { AppUpdate.parse(json().put("packageName", "other.app").toString()) }
-        assertThrows(IllegalArgumentException::class.java) { AppUpdate.parse(json().put("schema", 2).toString()) }
-    }
-    @Test fun enforceVersionSizeAndChecksumBounds() {
-        for (code in listOf(0L, -1L, Int.MAX_VALUE.toLong()+1)) assertThrows(IllegalArgumentException::class.java) { AppUpdate.parse(json().put("versionCode", code).toString()) }
-        for (size in listOf(0L, -1L, AppUpdate.MAX_APK_BYTES+1)) {
-            val o = json(); o.getJSONObject("apk").put("size", size)
-            assertThrows(IllegalArgumentException::class.java) { AppUpdate.parse(o.toString()) }
+
+    @Test fun rejectForeignApksAndInvalidChecksums() {
+        for (apk in listOf(asset().put("browser_download_url", "https://github.com/xycvip/AppDownload/releases/download/phone-v2.2.2-42/Go.apk"),
+            asset().put("name", "../Go.apk"), asset().put("digest", "invalid"), asset().put("state", "starter"),
+            asset().put("size", 0), asset().put("size", AppUpdate.MAX_APK_BYTES + 1))) {
+            assertThrows(Exception::class.java) { AppUpdate.parse(release(apk)) }
         }
-        val o = json(); o.getJSONObject("apk").put("sha256", "invalid")
-        assertThrows(IllegalArgumentException::class.java) { AppUpdate.parse(o.toString()) }
-    }
-    @Test fun android6ManifestIsAcceptedAndGatesCompatibility() {
-        // 应用最低支持已降到 Android 6（API 23），清单必须允许 23，否则自动更新在解析阶段就失败。
-        val update = AppUpdate.parse(json().put("minSdk", 23).toString())
-        assertEquals(23, update.minSdk)
-        assertTrue(update.newerThan(9, 23))
-        assertFalse(update.newerThan(9, 22))
-        assertThrows(IllegalArgumentException::class.java) { AppUpdate.parse(json().put("minSdk", 22).toString()) }
     }
 
     @Test fun verifiedDownloadAtomicallyReplacesOldFile() = withFile { file ->
@@ -83,106 +80,4 @@ class AppUpdatesTest {
         file.writeBytes(bytes); assertTrue(UpdateFiles.verify(file, update()))
         file.writeBytes(ByteArray(bytes.size)); assertFalse(UpdateFiles.verify(file, update()))
     }
-
-    @Test fun betaChannelAcceptsOnlyItsOwnPackageAndReleaseAssets() {
-        val betaJson = JSONObject()
-            .put("schema", 1)
-            .put("packageName", AppUpdate.BETA_PACKAGE)
-            .put("versionCode", 2)
-            .put("versionName", "0.0.2")
-            .put("minSdk", 26)
-            .put("tag", "hongguotv-bate-v0.0.2")
-            .put("apk", JSONObject()
-                .put("name", "HongguoTV-0.0.2.apk")
-                .put("size", bytes.size)
-                .put("sha256", MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }))
-        val beta = AppUpdate.parse(
-            betaJson.toString(),
-            AppUpdate.BETA_PACKAGE,
-            AppUpdate.BETA_REPOSITORY,
-            AppUpdate.BETA_TAG_PREFIX,
-            "HongguoTV-"
-        )
-        assertEquals(
-            "https://github.com/xycvip/HongGuoTV/releases/download/hongguotv-bate-v0.0.2/HongguoTV-0.0.2.apk",
-            beta.downloadUrl
-        )
-        assertThrows(IllegalArgumentException::class.java) { AppUpdate.parse(betaJson.toString()) }
-
-        val crossedChannel = JSONObject(betaJson.toString())
-            .put("tag", "hongguotv-v0.0.2")
-        assertThrows(IllegalArgumentException::class.java) {
-            AppUpdate.parse(
-                crossedChannel.toString(),
-                AppUpdate.BETA_PACKAGE,
-                AppUpdate.BETA_REPOSITORY,
-                AppUpdate.BETA_TAG_PREFIX,
-                "HongguoTV-"
-            )
-        }
-    }
-    @Test fun latestReleaseManifestUsesGitHubLatestAndIgnoresOtherChannels() {
-        val latest = JSONObject()
-            .put("tag_name", "hongguotv-bate-v0.0.10")
-            .put("draft", false)
-            .put("prerelease", false)
-            .put("assets", org.json.JSONArray().put(JSONObject()
-                .put("name", "update.json")
-                .put("browser_download_url", "https://example.test/0.0.10/update.json")))
-        assertEquals(
-            "https://example.test/0.0.10/update.json",
-            latestReleaseManifestUrl(latest, AppUpdate.BETA_TAG_PREFIX)
-        )
-        assertNull(latestReleaseManifestUrl(latest, AppUpdate.OFFICIAL_TAG_PREFIX))
-    }
-
-    @Test fun officialManifestAcceptsOnlyExactGitCodeReleaseAssetUrl() {
-        val o = json()
-        o.getJSONObject("apk").put(
-            "url",
-            "https://gitcode.com/xycvip/hongguotv/releases/download/hongguotv-v0.9.0+1/HongguoTV-0.9.0-build.1.apk"
-        )
-        assertEquals(
-            "https://gitcode.com/xycvip/hongguotv/releases/download/hongguotv-v0.9.0+1/HongguoTV-0.9.0-build.1.apk",
-            AppUpdate.parse(o.toString()).downloadUrl
-        )
-        o.getJSONObject("apk").put("url", "https://gitcode.com/other/repo/releases/download/hongguotv-v0.9.0+1/HongguoTV-0.9.0-build.1.apk")
-        assertThrows(IllegalArgumentException::class.java) { AppUpdate.parse(o.toString()) }
-    }
-
-    @Test fun gitCodeLatestManifestUsesApiBrowserDownloadUrl() {
-        val tag = "hongguotv-v1.1.31"
-        val url = "https://gitcode.com/xycvip/hongguotv/releases/download/$tag/update.json"
-        val release = JSONObject()
-            .put("tag_name", tag)
-            .put("prerelease", false)
-            .put("release_status", "latest")
-            .put("assets", org.json.JSONArray()
-                .put(JSONObject().put("name", "HongguoTV-1.1.27.apk").put("type", "attach")
-                    .put("browser_download_url", "https://gitcode.com/xycvip/hongguotv/-/releases/$tag/downloads/HongguoTV-1.1.27.apk"))
-                .put(JSONObject().put("name", "update.json").put("type", "attach").put("browser_download_url", url)))
-        assertEquals(url, gitCodeLatestReleaseManifestUrl(release, AppUpdate.OFFICIAL_TAG_PREFIX))
-        assertNull(gitCodeLatestReleaseManifestUrl(release, AppUpdate.BETA_TAG_PREFIX))
-        assertNull(gitCodeLatestReleaseManifestUrl(JSONObject(release.toString()).put("release_status", "released"), AppUpdate.OFFICIAL_TAG_PREFIX))
-        assertNull(gitCodeLatestReleaseManifestUrl(JSONObject(release.toString()).put("prerelease", true), AppUpdate.OFFICIAL_TAG_PREFIX))
-        val wrongAsset = JSONObject(release.toString())
-        wrongAsset.put("assets", org.json.JSONArray().put(JSONObject()
-            .put("name", "update.json").put("type", "source").put("browser_download_url", url)))
-        assertNull(gitCodeLatestReleaseManifestUrl(wrongAsset, AppUpdate.OFFICIAL_TAG_PREFIX))
-    }
-
-    @Test fun latestReleaseManifestRejectsDraftPrereleaseAndMissingAsset() {
-        val release = JSONObject()
-            .put("tag_name", "hongguotv-bate-v0.0.11")
-            .put("assets", org.json.JSONArray().put(JSONObject()
-                .put("name", "update.json")
-                .put("browser_download_url", "https://example.test/update.json")))
-        assertNull(latestReleaseManifestUrl(JSONObject(release.toString()).put("draft", true), AppUpdate.BETA_TAG_PREFIX))
-        assertNull(latestReleaseManifestUrl(JSONObject(release.toString()).put("prerelease", true), AppUpdate.BETA_TAG_PREFIX))
-        assertNull(latestReleaseManifestUrl(
-            JSONObject().put("tag_name", "hongguotv-bate-v0.0.11").put("assets", org.json.JSONArray()),
-            AppUpdate.BETA_TAG_PREFIX
-        ))
-    }
-
 }

@@ -20,6 +20,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.key
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import com.hongguotv.core.SeasonEntry
+import com.hongguotv.core.Series
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.shape.CircleShape
@@ -63,6 +71,8 @@ fun PortraitDetailScreen(
     onBack: () -> Unit,
     onPlay: (Int, Long) -> Unit,
     onFavorite: () -> Unit,
+    onSeries: (Series) -> Unit,
+    onReserve: (SeasonEntry) -> Unit,
     onReserveToggle: () -> Unit,
     reserved: Boolean,
 ) {
@@ -70,12 +80,12 @@ fun PortraitDetailScreen(
     val episodes = state.detail?.episodes.orEmpty()
     var tab by remember(series.id) { mutableIntStateOf(1) }
     val selection = rememberEpisodeSelection(series.id, episodes.size, state.resumeIndex)
-    val range = selection.indices
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     val playEpisode: (Int) -> Unit = { index ->
         onPlay(index, if (index == state.resumeIndex) state.resumePosition else 0L)
     }
-    val isUpcoming = episodes.size <= 1 && series.episodes.isEmpty()
+    val isUpcoming = state.seasons.any { it.series.id == series.id && it.upcoming } ||
+        episodes.singleOrNull() == series.id || (episodes.size <= 1 && series.episodes.isEmpty())
 
     // 让短简介下方的留白、选集和操作栏共用同一底色。
     Column(Modifier.fillMaxSize().background(Ink.Deep)) {
@@ -83,11 +93,27 @@ fun PortraitDetailScreen(
             val gap = d(8)
             val gutter = d(16)
             val columns = ((maxWidth - gutter * 2 + gap) / (48.dp + gap)).toInt().coerceAtLeast(1)
-            val list = rememberLazyListState()
-            // 长剧续播时把当前集放到置顶分段栏下方，普通短剧保留完整封面。
+            val list = key(series.id) { rememberLazyListState() }
+            // 封面、置顶栏各占一项。根据置顶栏实测高度定位，避免遮住目标行。
+            val firstRow = 2
+            fun headerHeight() = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 1 }?.size ?: 0
             LaunchedEffect(selection, columns) {
-                val row = (state.resumeIndex - range.first) / columns
-                if (row >= 5 && tab == 1 && state.resumeIndex in range) list.scrollToItem(row - 1)
+                val row = state.resumeIndex / columns
+                if (row >= 5 && tab == 1 && state.resumeIndex in episodes.indices) {
+                    list.scrollToItem(1)
+                    list.scrollToItem(firstRow + row, -headerHeight())
+                }
+            }
+            LaunchedEffect(selection, columns, tab) {
+                if (tab != 1) return@LaunchedEffect
+                snapshotFlow {
+                    val header = headerHeight()
+                    val row = list.layoutInfo.visibleItemsInfo.firstOrNull {
+                        it.index >= firstRow && it.offset + it.size / 2 > header
+                    }?.index ?: firstRow
+                    selection.ranges.visiblePage((row - firstRow) * columns, columns,
+                        list.canScrollBackward && !list.canScrollForward) to list.isScrollInProgress
+                }.collect { (page, scrolling) -> selection.onViewport(page, scrolling) }
             }
             LazyColumn(Modifier.fillMaxSize(), state = list) {
                 item {
@@ -159,6 +185,9 @@ fun PortraitDetailScreen(
                 }
                 stickyHeader {
                     Column(Modifier.fillMaxWidth().background(Ink.Deep).padding(horizontal = gutter)) {
+                        if (state.seasons.any { it.series.id != series.id }) {
+                            PhoneSeasons(state.seasons, series.id, onSeries, onReserve)
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             DetailTab("简介", tab == 0) { tab = 0 }
                             Spacer(Modifier.width(d(20)))
@@ -167,7 +196,7 @@ fun PortraitDetailScreen(
                             if (tab == 1) EpisodeJump(selection.ranges, playEpisode)
                         }
                         if (tab == 1) EpisodeRangeTabs(selection) {
-                            if (list.firstVisibleItemIndex > 0) list.requestScrollToItem(1)
+                            list.requestScrollToItem(firstRow + it / columns, -headerHeight())
                         }
                         Spacer(Modifier.height(gap))
                     }
@@ -181,15 +210,15 @@ fun PortraitDetailScreen(
                             modifier = Modifier.padding(horizontal = gutter, vertical = gap),
                         )
                     }
-                } else {
-                    items((range.count() + columns - 1) / columns) { row ->
+                } else if (!isUpcoming) {
+                    items((episodes.size + columns - 1) / columns) { row ->
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = gutter).padding(bottom = gap),
                             horizontalArrangement = Arrangement.spacedBy(gap),
                         ) {
                             repeat(columns) { offset ->
-                                val index = range.first + row * columns + offset
-                                if (index !in range) Spacer(Modifier.weight(1f))
+                                val index = row * columns + offset
+                                if (index !in episodes.indices) Spacer(Modifier.weight(1f))
                                 else EpisodeButton(
                                     index = index,
                                     active = index == state.resumeIndex,
@@ -313,5 +342,47 @@ private fun DetailTab(label: String, active: Boolean, onClick: () -> Unit) {
                 .clip(RoundedCornerShape(d(2)))
                 .background(if (active) Paper.Primary else Color.Transparent),
         )
+    }
+}
+
+@Composable
+private fun PhoneSeasons(
+    seasons: List<SeasonEntry>,
+    currentId: String,
+    onSeries: (Series) -> Unit,
+    onReserve: (SeasonEntry) -> Unit,
+) {
+    val active = seasons.indexOfFirst { it.series.id == currentId }
+    val strip = key(currentId) { rememberLazyListState(active.coerceAtLeast(0)) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("系列", style = MaterialTheme.typography.labelLarge, color = Paper.Secondary)
+        Spacer(Modifier.width(d(12)))
+        LazyRow(state = strip, horizontalArrangement = Arrangement.spacedBy(d(8))) {
+            items(seasons, key = { it.series.id }) { entry ->
+                val current = entry.series.id == currentId
+                val suffix = when {
+                    entry.reservable && entry.subscribed -> " · 已预约"
+                    entry.reservable -> " · 预约"
+                    entry.upcoming -> " · 待上线"
+                    else -> ""
+                }
+                Box(
+                    Modifier.height(48.dp).semantics { selected = current }
+                        .clickable(enabled = entry.reservable || (!current && !entry.upcoming)) {
+                            if (entry.reservable) onReserve(entry) else onSeries(entry.series)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        entry.label + suffix,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (current) inkOnAccent else if (entry.upcoming && !entry.reservable) Paper.Tertiary else Paper.Primary,
+                        fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
+                        modifier = Modifier.background(if (current) Rouge.Core else Ink.SurfaceHigh, RoundedCornerShape(d(10)))
+                            .padding(horizontal = d(14), vertical = d(8)),
+                    )
+                }
+            }
+        }
     }
 }

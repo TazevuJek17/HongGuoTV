@@ -3,6 +3,7 @@ package com.hongguotv.nativeapp.ui.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
@@ -41,12 +42,30 @@ internal class EpisodeRanges(val total: Int) {
         return if (range.first == range.last) (range.last + 1).toString()
             else "${range.first + 1}-${range.last + 1}"
     }
+    // 分段是连续列表中的锚点。跨段的一行按行末判断，末段不足一屏时在触底处选中。
+    fun visiblePage(firstRowIndex: Int, columns: Int, atBottom: Boolean): Int =
+        if (atBottom) (count - 1).coerceAtLeast(0)
+        else pageOf(firstRowIndex + columns - 1)
+
     fun parseEpisode(input: String): Int? = input.toIntOrNull()?.takeIf { it in 1..total }?.minus(1)
 }
 
 internal class EpisodeSelection(val ranges: EpisodeRanges, current: Int) {
+    // 多个段首可能共用同一个触底位置。点选后保留目标，直到下一次手动滚动。
     var page by mutableIntStateOf(ranges.pageOf(current))
-    val indices get() = ranges.indices(page)
+        private set
+    private var followScroll = false
+
+    fun jump(pageIndex: Int): Int {
+        followScroll = false
+        page = pageIndex
+        return ranges.indices(pageIndex).first
+    }
+
+    fun onViewport(visible: Int, scrolling: Boolean) {
+        if (scrolling) followScroll = true
+        if (followScroll) page = visible
+    }
 }
 
 @Composable
@@ -54,7 +73,19 @@ internal fun rememberEpisodeSelection(id: String, total: Int, current: Int) =
     remember(id, total, current) { EpisodeSelection(EpisodeRanges(total), current) }
 
 @Composable
-internal fun EpisodeRangeTabs(selection: EpisodeSelection, onChange: () -> Unit = {}) {
+internal fun rememberEpisodeGrid(selection: EpisodeSelection, current: Int) =
+    rememberLazyGridState().also { grid ->
+        LaunchedEffect(selection, grid) {
+            grid.scrollToItem(current.coerceIn(0, (selection.ranges.total - 1).coerceAtLeast(0)))
+            snapshotFlow {
+                selection.ranges.visiblePage(grid.firstVisibleItemIndex, 6,
+                    grid.canScrollBackward && !grid.canScrollForward) to grid.isScrollInProgress
+            }.collect { (page, scrolling) -> selection.onViewport(page, scrolling) }
+        }
+    }
+
+@Composable
+internal fun EpisodeRangeTabs(selection: EpisodeSelection, onJump: (Int) -> Unit) {
     val ranges = selection.ranges
     if (ranges.count <= 1) return
     val list = rememberLazyListState()
@@ -78,12 +109,7 @@ internal fun EpisodeRangeTabs(selection: EpisodeSelection, onChange: () -> Unit 
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                 color = if (active) Paper.Primary else Paper.Tertiary,
                 modifier = Modifier.semantics { selected = active }
-                    .clickable {
-                        if (selection.page != page) {
-                            selection.page = page
-                            onChange()
-                        }
-                    }
+                    .clickable { onJump(selection.jump(page)) }
                     .padding(vertical = 10.dp),
             )
         }

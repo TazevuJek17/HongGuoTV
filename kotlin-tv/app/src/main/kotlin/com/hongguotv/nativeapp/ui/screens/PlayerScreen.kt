@@ -40,7 +40,6 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
@@ -1696,12 +1695,7 @@ internal fun LandscapePlayerScreen(
             modifier = Modifier.align(Alignment.CenterEnd),
         ) {
             val selection = rememberEpisodeSelection(session.series.id, session.episodes.size, session.index)
-            val range = selection.indices
-            val grid = rememberLazyGridState()
-            LaunchedEffect(selection, selection.page) {
-                val offset = if (session.index in range) session.index - range.first else 0
-                grid.scrollToItem((offset / 6 - 1).coerceAtLeast(0) * 6)
-            }
+            val grid = rememberEpisodeGrid(selection, session.index)
             val playSelected: (Int) -> Unit = { index ->
                 session.selectEpisode(index)
                 episodesOpen = false
@@ -1723,7 +1717,7 @@ internal fun LandscapePlayerScreen(
                     EpisodeJump(selection.ranges, playSelected)
                     CircleAction(Icons.Rounded.Close, "关闭", d(38)) { episodesOpen = false }
                 }
-                EpisodeRangeTabs(selection)
+                EpisodeRangeTabs(selection) { grid.requestScrollToItem(it) }
                 Spacer(Modifier.height(if (selection.ranges.count > 1) 4.dp else d(10)))
                 LazyVerticalGrid(
                     state = grid,
@@ -1731,8 +1725,7 @@ internal fun LandscapePlayerScreen(
                     horizontalArrangement = Arrangement.spacedBy(d(8)),
                     verticalArrangement = Arrangement.spacedBy(d(8)),
                 ) {
-                    items(range.count(), key = { range.first + it }) { local ->
-                        val index = range.first + local
+                    items(selection.ranges.total) { index ->
                         EpisodeButton(
                             index = index,
                             active = index == session.index,
@@ -1743,7 +1736,7 @@ internal fun LandscapePlayerScreen(
                             },
                             focusRequester = when (index) {
                                 session.index -> episodeFocus
-                                range.first -> episodeFirstFocus
+                                0 -> episodeFirstFocus
                                 else -> null
                             },
                             onClick = { playSelected(index) },

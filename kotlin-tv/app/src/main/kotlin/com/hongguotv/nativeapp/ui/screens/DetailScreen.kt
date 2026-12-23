@@ -145,6 +145,8 @@ fun DetailScreen(
             onBack = onBack,
             onPlay = onPlay,
             onFavorite = onFavorite,
+            onSeries = onSeries,
+            onReserve = onReserve,
             onReserveToggle = onReserveToggle,
             reserved = reserved,
         )

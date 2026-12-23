@@ -30,7 +30,7 @@ concurrency:
 jobs:
   release:
     name: 构建、签名并发布正式版
-    if: ${{ inputs.confirm_release }}
+    if: ${{ github.repository == 'xycvip/HongGuoTV' && inputs.confirm_release }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
 

@@ -25,7 +25,7 @@ concurrency:
 jobs:
   release:
     name: 构建、签名并发布测试版
-    if: ${{ inputs.confirm_beta_release }}
+    if: ${{ github.repository == 'xycvip/HongGuoTV' && inputs.confirm_beta_release }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
 

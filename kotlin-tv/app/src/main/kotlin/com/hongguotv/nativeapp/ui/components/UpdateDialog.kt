@@ -95,13 +95,13 @@ fun UpdateDialog(
                 UpdatePhase.CHECKING -> {
                     Text("正在检查新版本", style = MaterialTheme.typography.headlineMedium, color = Paper.Pure, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(d(10)))
-                    Text("正在连接官方发布通道", style = MaterialTheme.typography.bodyMedium, color = Paper.Tertiary)
+                    Text("正在检查红果Go手机版更新", style = MaterialTheme.typography.bodyMedium, color = Paper.Tertiary)
                 }
                 UpdatePhase.UP_TO_DATE -> {
                     Text("已是最新版本", style = MaterialTheme.typography.headlineMedium, color = Paper.Pure, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(d(10)))
                     Text(
-                        "当前 ${versionName()} 已是官方最新版，无需更新。",
+                        "当前 ${versionName()} 暂无可用的红果Go更新。",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Paper.Secondary,
                     )
@@ -159,7 +159,7 @@ fun UpdateDialog(
                 }
                 Spacer(Modifier.weight(1f))
                 if (update != null && state.phase != UpdatePhase.UP_TO_DATE && state.phase != UpdatePhase.READY) {
-                    WebDownloadChip(onClick = { onOpenWeb(releasePageUrl(update)) })
+                    WebDownloadChip(onClick = { onOpenWeb("${AppUpdate.PROJECT}/releases/tag/${update.tag}") })
                     MirrorChip(
                         label = state.mirrorIndex?.let { AppUpdate.MIRROR_NAMES.getOrNull(it) } ?: "自动线路",
                         enabled = !state.busy,
@@ -237,7 +237,7 @@ private fun NotesPanel(update: AppUpdate) {
         Text("更新说明", style = MaterialTheme.typography.labelMedium, color = Gold.Core)
         Spacer(Modifier.height(d(8)))
         Text(
-            update.notes.ifBlank { "本次更新优化了播放稳定性与界面细节。" },
+            update.notes.ifBlank { "暂无更新说明。" },
             style = MaterialTheme.typography.bodyMedium,
             color = Paper.Secondary,
             modifier = Modifier
@@ -364,15 +364,6 @@ private fun WebDownloadChip(onClick: () -> Unit) {
         )
         Text("网页下载", style = MaterialTheme.typography.labelMedium, color = Gold.Bright)
     }
-}
-
-/** 按当前版本 tag 判断分发通道：测试版去 HongGuoTV，正式版去 AppDownload。 */
-private fun releasePageUrl(update: AppUpdate): String {
-    val repository = if (update.tag.startsWith(AppUpdate.BETA_TAG_PREFIX))
-        AppUpdate.BETA_REPOSITORY
-    else
-        AppUpdate.OFFICIAL_REPOSITORY
-    return "https://github.com/$repository/releases/latest"
 }
 
 private fun speedText(bytesPerSecond: Long): String = when {

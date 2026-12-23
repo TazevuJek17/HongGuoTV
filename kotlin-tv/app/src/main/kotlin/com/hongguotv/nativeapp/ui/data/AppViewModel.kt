@@ -5250,22 +5250,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- 检查更新 ----
 
-    /**
-     * 根据安装包名选择更新通道，防止测试版读取正式版更新清单。
-     * 正式版保持原有 AppDownload 更新配置。
-     */
     private fun createAppUpdateRepository(): AppUpdateRepository {
-        return if (getApplication<Application>().packageName == AppUpdate.BETA_PACKAGE) {
-            AppUpdateRepository(
-                expectedPackageName = AppUpdate.BETA_PACKAGE,
-                releaseRepository = AppUpdate.BETA_REPOSITORY,
-                releaseTagPrefix = AppUpdate.BETA_TAG_PREFIX,
-                latestManifestUrl = AppUpdate.BETA_LATEST_MANIFEST,
-                apkFilePrefix = "HongguoTV-",
-            )
-        } else {
-            AppUpdateRepository()
-        }
+        check(getApplication<Application>().packageName == AppUpdate.PACKAGE) { "当前安装包未配置更新通道" }
+        return AppUpdateRepository()
     }
 
     fun openUpdateDialog() {
@@ -5281,6 +5268,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 启动后的一次静默检查：只有发现新版才弹窗，已是最新时完全不打扰。 */
     fun autoCheckUpdates() {
+        if (BuildConfig.APPLICATION_ID != AppUpdate.PACKAGE) return
         if (_update.value.phase != UpdatePhase.IDLE || _update.value.visible) return
         _update.update { it.copy(phase = UpdatePhase.CHECKING, update = null, error = null, notice = null) }
         viewModelScope.launch {
@@ -5361,7 +5349,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             }
                         },
                         mirrorIndex = _update.value.mirrorIndex,
-                        sourceIndex = null,
                         speed = { bytesPerSecond ->
                             if (generation == updateGeneration) {
                                 _update.update { if (it.phase == UpdatePhase.DOWNLOADING) it.copy(speedBytesPerSecond = bytesPerSecond) else it }
@@ -5715,9 +5702,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _scriptUpdate.update { it.copy(manualHint = "检查中…", manualHintSeq = seq) }
             val outcome = runScriptCheck(force = true)
             val hint = when (outcome) {
-                ScriptUpdateOutcome.UpToDate -> "已是最新版本"
-                is ScriptUpdateOutcome.Installed -> "已更新到新版本"
-                is ScriptUpdateOutcome.Failed -> "检查失败：${outcome.message}"
+                ScriptUpdateOutcome.UpToDate -> "数据脚本已是最新版本"
+                is ScriptUpdateOutcome.Installed -> "数据脚本已更新"
+                is ScriptUpdateOutcome.Failed -> "数据脚本检查失败：${outcome.message}"
                 ScriptUpdateOutcome.Skipped -> null
             }
             // 后台已在检查时，清掉刚显示的「检查中…」，不抢占它的状态。

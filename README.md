@@ -6,11 +6,11 @@
 
 ## 下载
 
-- [下载红果Go 2.2.2-phone.42 最终版](https://github.com/TazevuJek17/HongGuoTV/releases/tag/phone-v2.2.2-42)
+- [下载红果Go 2.2.2-phone.44](https://github.com/TazevuJek17/HongGuoTV/releases/tag/phone-v2.2.2-44)
 - [红果Go 宣传片](https://github.com/TazevuJek17/HongGuoTV/releases/download/phone-v2.2.2-37/HongGuoGo-promo.mp4)
 - [所有发布版本](https://github.com/TazevuJek17/HongGuoTV/releases)
 
-当前安装包：`com.x.hongguotv.review`，versionCode：`2026121242`。可与上游原版并行安装。沿用此前手机适配版的调试证书签名，可覆盖同签名适配版；与上游原版的签名不同。
+当前安装包：`com.x.hongguotv.review`，versionCode：`2026121344`。可与上游原版并行安装。沿用此前手机适配版的调试证书签名，可覆盖同签名适配版；与上游原版的签名不同。
 
 ## 手机适配内容
 
@@ -20,7 +20,15 @@
 - 手机弹幕设置支持字号、不透明度、速度和显示区域调整。
 - 播放进度条使用较小的可见滑块，同时保留触摸操作空间。
 
-### 42 版最终更新
+### 44 版更新
+
+- 详情页新增「系列」栏，有分季信息的剧可以直接切换到其他季。
+- 详情页、竖屏播放和横屏全屏都支持连续滑动选集。点击分段可以快速定位，滑动时分段高亮同步变化。
+- 安装包更新仅检查本仓库。**42 版及更早版本请手动下载覆盖安装一次，无需卸载。**
+
+详见 [44 版更新说明](release-notes/phone.44.md)。
+
+### 42 版更新
 
 - 统一手机端黑白灰配色，修复详情页底色不一致和选集末行截断。
 - 首页推荐支持左右滑动、首尾循环和自动轮播。
@@ -53,8 +61,8 @@ Windows PowerShell 构建调试包：
 cd kotlin-tv
 $env:HONGGUOTV_APPLICATION_ID = "com.x.hongguotv.review"
 $env:HONGGUOTV_APP_LABEL = "红果Go"
-$env:HONGGUOTV_VERSION_NAME = "2.2.2-phone.42"
-$env:HONGGUOTV_VERSION_CODE = "2026121242"
+$env:HONGGUOTV_VERSION_NAME = "2.2.2-phone.44"
+$env:HONGGUOTV_VERSION_CODE = "2026121344"
 .\gradlew.bat :app:assembleDebug
 ```
 
@@ -64,9 +72,15 @@ Release 构建需要自行配置 `HONGGUOTV_KEYSTORE`、`HONGGUOTV_STORE_PASSWOR
 
 默认仅打包 ARM 架构。x86 模拟器可设置 `HONGGUOTV_ABIS=armeabi-v7a,arm64-v8a,x86,x86_64` 后重新构建。
 
+## 手机版更新通道
+
+从 43 版起，应用仅检查本仓库的最新正式 Release。42 版及更早版本需要手动覆盖安装一次。数据脚本仍由上游 HongGuoAPI 提供。
+
+发布时请沿用 [44 版说明模板](release-notes/phone.44.md)，保留包名、versionCode 和 minSdk 的反引号格式，并填入 APK 的实际值。标签格式为 `phone-v2.2.2-44`，对应版本名 `2.2.2-phone.44`。将 APK 作为 `Go.apk` 附件上传，显示名称用 `红果Go.apk`。更新器使用 GitHub 提供的 SHA-256，安装前还会核对包名、版本和签名。请勿将其他渠道的版本标为 Latest。
+
 ## 检查记录与反馈
 
-42 版通过 22 项自动测试，已验证从 37 版覆盖升级。模拟器按约 19.5:9 比例核对布局，不能替代不同手机密度、状态栏与厂商系统的实际验证。
+44 版通过 42 项自动测试，已在模拟器上验证从 43 版覆盖升级、跨季切换和连续选集。不同手机的显示效果可能略有差异。
 
 反馈问题请附上手机型号、Android 版本、应用版本、视频横竖类型及复现步骤；布局问题可附截图。
 

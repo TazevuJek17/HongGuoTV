@@ -33,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hongguotv.nativeapp.AppUpdateInstaller
@@ -91,7 +93,7 @@ fun HongguoApp(vm: AppViewModel) {
     }
     // 冷启动落地目标：五个内置 tab（Tab.name）/ 推荐放映 / 搜索 / 投播 / 外部应用（shortcut:<id>）。
     // 一次性读入并固定：旋转/重组不再重判，改设置在下次冷启动生效。
-    val startupTarget = remember { vm.extras.startupTarget }
+    val startupTarget = remember { if (vm.update.value.visible) Tab.HOME.name else vm.extras.startupTarget }
     val startupIsRecommend = startupTarget == PlaybackExtras.STARTUP_RECOMMEND
     var tab by rememberSaveable {
         mutableStateOf(Tab.entries.firstOrNull { it.name == startupTarget && it.inTopBar } ?: Tab.HOME)
@@ -300,11 +302,22 @@ fun HongguoApp(vm: AppViewModel) {
         vm.clearToast()
     }
 
-    // 启动后静默检查一次更新：只有发现新版才弹窗，且不在播放页打扰。
-    LaunchedEffect(state.booted, route) {
+    val owner = LocalLifecycleOwner.current
+    // 请求返回时可能已进入播放器，等到回到前台首页才展示自动提醒。
+    LaunchedEffect(state.booted, route, owner, update.phase) {
+        if (state.booted && route == Route.Main) {
+            owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.presentPendingUpdate() }
+        }
+    }
+    LaunchedEffect(state.booted, route, owner) {
         if (!state.booted || route != Route.Main) return@LaunchedEffect
-        delay(6_000)
-        vm.autoCheckUpdates()
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            delay(6_000)
+            while (true) {
+                vm.autoCheckUpdates()
+                delay(15 * 60_000L)
+            }
+        }
     }
 
     // 启动时播放推荐：进入播放器的「选剧第一层」，上下键切剧、确定键进完整控制层、返回键回首页。

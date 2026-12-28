@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import com.hongguotv.nativeapp.ui.theme.ui
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -73,19 +75,20 @@ fun UpdateDialog(
     if (!state.visible) return
     var mirrorPicker by remember { mutableStateOf(false) }
     val update = state.update
+    val phone = ui.phone
     val primaryFocus = remember { FocusRequester() }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier
-                .widthIn(min = d(540), max = d(680))
+            (if (phone) Modifier.fillMaxWidth(0.92f) else Modifier.widthIn(min = d(540), max = d(680)))
                 .clip(RoundedCornerShape(d(26)))
                 .background(Brush.verticalGradient(listOf(Color(0xFF1D1D1D), Color(0xFF0E0E0E))))
                 .border(d(1f), Color(0x26FFFFFF), RoundedCornerShape(d(26)))
-                .padding(horizontal = d(30), vertical = d(26)),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = if (phone) 18.dp else d(30), vertical = if (phone) 18.dp else d(26)),
         ) {
             Text(
-                "VERSION UPDATE",
+                "红果Go · GitHub",
                 style = MaterialTheme.typography.labelSmall,
                 color = Gold.Core,
                 fontWeight = FontWeight.SemiBold,
@@ -135,7 +138,7 @@ fun UpdateDialog(
             }
 
             Spacer(Modifier.height(d(22)))
-            Row(horizontalArrangement = Arrangement.spacedBy(d(12)), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(d(10)), verticalArrangement = Arrangement.spacedBy(d(10))) {
                 when (state.phase) {
                     UpdatePhase.CHECKING -> Unit
                     UpdatePhase.UP_TO_DATE -> TvButton("知道了", onDismiss, tone = ButtonTone.Primary, focusRequester = primaryFocus)
@@ -157,8 +160,10 @@ fun UpdateDialog(
                     }
                     UpdatePhase.IDLE -> TvButton("关闭", onDismiss, tone = ButtonTone.Ghost)
                 }
-                Spacer(Modifier.weight(1f))
-                if (update != null && state.phase != UpdatePhase.UP_TO_DATE && state.phase != UpdatePhase.READY) {
+            }
+            if (update != null && state.phase != UpdatePhase.UP_TO_DATE && state.phase != UpdatePhase.READY) {
+                Spacer(Modifier.height(d(12)))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(d(10)), verticalArrangement = Arrangement.spacedBy(d(8))) {
                     WebDownloadChip(onClick = { onOpenWeb("${AppUpdate.PROJECT}/releases/tag/${update.tag}") })
                     MirrorChip(
                         label = state.mirrorIndex?.let { AppUpdate.MIRROR_NAMES.getOrNull(it) } ?: "自动线路",
@@ -169,7 +174,7 @@ fun UpdateDialog(
             if (update != null && state.phase != UpdatePhase.UP_TO_DATE) {
                 Spacer(Modifier.height(d(12)))
                 Text(
-                    "只在应用前台检查更新；下载完成后需确认系统安装，收藏与观看记录保留。",
+                    "仅在点击更新后下载，安装时需系统确认。",
                     style = MaterialTheme.typography.bodySmall,
                     color = Paper.Tertiary,
                 )
@@ -200,10 +205,10 @@ fun UpdateDialog(
 
 @Composable
 private fun VersionMeta(update: AppUpdate) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(10))) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(d(8)), verticalArrangement = Arrangement.spacedBy(d(6))) {
         MetaChip("当前 ${versionName()}")
         MetaChip("${"%.1f".format(update.size / 1048576.0)} MB")
-        MetaChip("minSdk ${update.minSdk}")
+        if (!ui.phone) MetaChip("minSdk ${update.minSdk}")
     }
 }
 

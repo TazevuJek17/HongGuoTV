@@ -57,6 +57,7 @@ import com.hongguotv.js.JsScriptUpdater
 import com.hongguotv.js.ScriptUpdateOutcome
 import com.hongguotv.nativeapp.ui.components.qrPngBytes
 import com.hongguotv.nativeapp.AppUpdateInstaller
+import com.hongguotv.nativeapp.UpdateReminders
 import com.hongguotv.nativeapp.BuildConfig
 import com.hongguotv.nativeapp.HeroSource
 import com.hongguotv.nativeapp.Library
@@ -5255,51 +5256,55 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return AppUpdateRepository()
     }
 
+    private var nextAutoCheck = 0L
+
+    private var pendingAutoPrompt = false
+
+    fun presentPendingUpdate() {
+        val state = _update.value
+        if (!pendingAutoPrompt || state.phase != UpdatePhase.AVAILABLE || state.visible) return
+        pendingAutoPrompt = false
+        val info = state.update ?: return
+        val app = getApplication<Application>()
+        if (UpdateReminders.seen(app, info.versionCode)) return
+        UpdateReminders.acknowledge(app, info.versionCode)
+        _update.update { it.copy(visible = true) }
+    }
+
     fun openUpdateDialog() {
-        _update.update { it.copy(visible = true, error = null, notice = null) }
-        val current = _update.value
-        if (current.phase == UpdatePhase.IDLE || (current.phase == UpdatePhase.ERROR && current.update == null)) checkUpdates()
+        pendingAutoPrompt = false
+        _update.update { it.copy(visible = true, notice = null) }
+        // 手动检查始终重新请求，保留正在下载或已校验可安装的包。
+        if (_update.value.phase != UpdatePhase.READY) checkUpdates()
     }
 
     fun dismissUpdateDialog() {
-        // 下载中关闭只收起弹窗，不中断后台下载。
         _update.update { it.copy(visible = false) }
     }
 
-    /** 启动后的一次静默检查：只有发现新版才弹窗，已是最新时完全不打扰。 */
     fun autoCheckUpdates() {
-        if (BuildConfig.APPLICATION_ID != AppUpdate.PACKAGE) return
-        if (_update.value.phase != UpdatePhase.IDLE || _update.value.visible) return
-        _update.update { it.copy(phase = UpdatePhase.CHECKING, update = null, error = null, notice = null) }
-        viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching { createAppUpdateRepository().use { it.latest() } }
-            }
-            result.onSuccess { info ->
-                val installed = BuildConfig.VERSION_CODE.toLong()
-                if (info.newerThan(installed, Build.VERSION.SDK_INT)) {
-                    _update.update { it.copy(update = info, phase = UpdatePhase.AVAILABLE, visible = true) }
-                } else {
-                    _update.update { it.copy(phase = UpdatePhase.IDLE) }
-                }
-            }.onFailure {
-                _update.update { it.copy(phase = UpdatePhase.IDLE) }
-            }
-        }
+        val state = _update.value
+        if (BuildConfig.APPLICATION_ID != AppUpdate.PACKAGE || state.visible || state.busy ||
+            state.phase == UpdatePhase.READY || SystemClock.elapsedRealtime() < nextAutoCheck) return
+        checkUpdates(automatic = true)
     }
 
-    fun checkUpdates() {
-        val phase = _update.value.phase
-        if (phase == UpdatePhase.CHECKING || phase == UpdatePhase.DOWNLOADING || phase == UpdatePhase.VERIFYING) return
+    fun checkUpdates(automatic: Boolean = false) {
+        if (_update.value.busy) return
+        pendingAutoPrompt = automatic
+        val app = getApplication<Application>()
         _update.update { it.copy(phase = UpdatePhase.CHECKING, update = null, error = null, notice = null, progress = 0, apkPath = null) }
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching { createAppUpdateRepository().use { it.latest() } }
             }
+            nextAutoCheck = SystemClock.elapsedRealtime() +
+                if (result.isSuccess) UpdateReminders.INTERVAL else 15 * 60_000L
             result.onSuccess { info ->
                 val installed = BuildConfig.VERSION_CODE.toLong()
                 val newer = info.newerThan(installed, Build.VERSION.SDK_INT)
-                val tooNewSdk = !newer && info.versionCode > installed && info.minSdk > Build.VERSION.SDK_INT
+                val tooNewSdk = info.versionCode > installed && info.minSdk > Build.VERSION.SDK_INT
+                if (_update.value.visible && newer) UpdateReminders.acknowledge(app, info.versionCode)
                 _update.update {
                     it.copy(
                         update = info,

@@ -80,4 +80,21 @@ class AppUpdatesTest {
         file.writeBytes(bytes); assertTrue(UpdateFiles.verify(file, update()))
         file.writeBytes(ByteArray(bytes.size)); assertFalse(UpdateFiles.verify(file, update()))
     }
+
+    @Test fun fallbackUsesOnlyThePhoneReleaseAndOnlyOnTransportErrors() {
+        val urls = mutableListOf<String>()
+        val result = resolveRelease {
+            urls += it
+            if (urls.size == 1) throw IOException("HTTP 403")
+            update()
+        }
+        assertEquals(update(), result)
+        assertEquals(listOf("https://api.github.com/repos/TazevuJek17/HongGuoTV/releases/latest",
+            "https://github.com/TazevuJek17/HongGuoTV/releases/latest/download/update.json"), urls)
+        urls.clear()
+        assertThrows(IllegalArgumentException::class.java) {
+            resolveRelease { urls += it; throw IllegalArgumentException("other app") }
+        }
+        assertEquals(1, urls.size)
+    }
 }

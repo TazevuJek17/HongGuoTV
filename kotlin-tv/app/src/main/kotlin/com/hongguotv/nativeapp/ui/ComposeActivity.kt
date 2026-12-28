@@ -2,6 +2,8 @@
 package com.hongguotv.nativeapp.ui
 
 import android.os.Build
+import android.content.Intent
+import com.hongguotv.nativeapp.UpdateReminders
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -37,6 +39,7 @@ class ComposeActivity : ComponentActivity() {
         // 因此只能靠进程重启来彻底清空内存态——这是唯一安全的"重建"方式。
         if (restartForNewApkVersion()) return
         PlaybackDiagnostics.initialize(applicationContext)
+        if (savedInstanceState == null && intent.action == UpdateReminders.ACTION) viewModel.openUpdateDialog()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         applyFullscreen()
         // 在组合外读取初值：Compose 中不应直接读 StateFlow.value（会读不到最新值且触发 lint）。
@@ -92,12 +95,18 @@ class ComposeActivity : ComponentActivity() {
         // 覆盖安装 / 更新：先同步落盘，避免新进程重复重启。
         prefs.edit().putLong("handled_update_time", updateTime).commit()
         val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+            if (this@ComposeActivity.intent.action == UpdateReminders.ACTION) action = UpdateReminders.ACTION
             addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
         } ?: return false
         startActivity(launch)
         finish()
         android.os.Process.killProcess(android.os.Process.myPid())
         return true
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == UpdateReminders.ACTION) viewModel.openUpdateDialog()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

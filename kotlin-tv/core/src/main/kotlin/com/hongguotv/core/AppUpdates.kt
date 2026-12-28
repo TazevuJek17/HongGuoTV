@@ -128,6 +128,15 @@ object UpdateFiles {
     }
 }
 
+// 两个地址都属于本项目。只在网络或 HTTP 错误时回退，格式校验失败直接拒绝。
+internal fun resolveRelease(fetch: (String) -> AppUpdate): AppUpdate {
+    return try {
+        fetch("https://api.github.com/repos/${AppUpdate.REPOSITORY}/releases/latest")
+    } catch (_: IOException) {
+        fetch("${AppUpdate.PROJECT}/releases/latest/download/update.json")
+    }
+}
+
 class AppUpdateRepository : java.io.Closeable {
     private val cancelled = AtomicBoolean(false)
     private fun checkCancelled() {
@@ -148,13 +157,17 @@ class AppUpdateRepository : java.io.Closeable {
     private fun hostOf(url: String) = url.removePrefix("https://").substringBefore("/")
 
     // Only GitHub supplies release metadata. Mirrors may transport verified APK bytes.
-    fun latest(): AppUpdate {
-        val url = "https://api.github.com/repos/${AppUpdate.REPOSITORY}/releases/latest"
+    fun latest(): AppUpdate = resolveRelease(::fetchRelease)
+
+    private fun fetchRelease(url: String): AppUpdate {
+        checkCancelled()
         val call = http.newCall(request(url))
         call.timeout().timeout(15, TimeUnit.SECONDS)
         return call.execute().use { response ->
             if (!response.isSuccessful) throw IOException("GitHub HTTP ${response.code}")
-            AppUpdate.parse(JSONObject(response.peekBody(524288L).string()))
+            val data = response.peekBody(524288L).string()
+            try { AppUpdate.parse(JSONObject(data)) }
+            catch (e: Exception) { throw IllegalArgumentException("无法识别红果Go发布信息", e) }
         }
     }
 

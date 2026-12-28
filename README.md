@@ -6,11 +6,11 @@
 
 ## 下载
 
-- [下载红果Go 2.2.2-phone.44](https://github.com/TazevuJek17/HongGuoTV/releases/tag/phone-v2.2.2-44)
+- [下载红果Go 2.2.2-phone.45](https://github.com/TazevuJek17/HongGuoTV/releases/tag/phone-v2.2.2-45)
 - [红果Go 宣传片](https://github.com/TazevuJek17/HongGuoTV/releases/download/phone-v2.2.2-37/HongGuoGo-promo.mp4)
 - [所有发布版本](https://github.com/TazevuJek17/HongGuoTV/releases)
 
-当前安装包：`com.x.hongguotv.review`，versionCode：`2026121344`。可与上游原版并行安装。沿用此前手机适配版的调试证书签名，可覆盖同签名适配版；与上游原版的签名不同。
+当前安装包：`com.x.hongguotv.review`，versionCode：`2026121345`。可与上游原版并行安装。沿用此前手机适配版的调试证书签名，可覆盖同签名适配版；与上游原版的签名不同。
 
 ## 手机适配内容
 
@@ -19,6 +19,12 @@
 - 横屏全屏保留 TV 播放界面，支持返回竖屏及左右滑动调整进度。
 - 手机弹幕设置支持字号、不透明度、速度和显示区域调整。
 - 播放进度条使用较小的可见滑块，同时保留触摸操作空间。
+
+### 45 版更新
+
+在「我的 → 设置 → 关于」开启 **后台更新提醒** 并允许系统通知。开启后 Android 会在联网时约每 6 小时检查一次 GitHub Release，省电策略可能延迟检查。点击通知查看说明，再决定是否下载和安装。默认关闭，手动检查不受影响。
+
+已安装 43、44 版可以直接点「检查更新」。42 版及更早版本请手动覆盖安装一次。详见 [45 版更新说明](release-notes/phone.45.md)。
 
 ### 44 版更新
 
@@ -61,8 +67,8 @@ Windows PowerShell 构建调试包：
 cd kotlin-tv
 $env:HONGGUOTV_APPLICATION_ID = "com.x.hongguotv.review"
 $env:HONGGUOTV_APP_LABEL = "红果Go"
-$env:HONGGUOTV_VERSION_NAME = "2.2.2-phone.44"
-$env:HONGGUOTV_VERSION_CODE = "2026121344"
+$env:HONGGUOTV_VERSION_NAME = "2.2.2-phone.45"
+$env:HONGGUOTV_VERSION_CODE = "2026121345"
 .\gradlew.bat :app:assembleDebug
 ```
 
@@ -76,9 +82,17 @@ Release 构建需要自行配置 `HONGGUOTV_KEYSTORE`、`HONGGUOTV_STORE_PASSWOR
 
 从 43 版起，应用仅检查本仓库的最新正式 Release。42 版及更早版本需要手动覆盖安装一次。数据脚本仍由上游 HongGuoAPI 提供。
 
-发布时请沿用 [44 版说明模板](release-notes/phone.44.md)，保留包名、versionCode 和 minSdk 的反引号格式，并填入 APK 的实际值。标签格式为 `phone-v2.2.2-44`，对应版本名 `2.2.2-phone.44`。将 APK 作为 `Go.apk` 附件上传，显示名称用 `红果Go.apk`。更新器使用 GitHub 提供的 SHA-256，安装前还会核对包名、版本和签名。请勿将其他渠道的版本标为 Latest。
+发布时请沿用 [45 版说明模板](release-notes/phone.45.md)，保留包名、versionCode 和 minSdk 的反引号格式，并填入 APK 的实际值。标签格式为 `phone-v2.2.2-45`，对应版本名 `2.2.2-phone.45`。将 APK 作为 `Go.apk` 附件上传，显示名称用 `红果Go.apk`。更新器使用 GitHub 提供的 SHA-256，安装前还会核对包名、版本和签名。请勿将其他渠道的版本标为 Latest。
+
+从 45 版开始，连接 GitHub API 失败时会读取最新 Release 的 `update.json`。在仓库根目录执行以下命令，使用实际 APK 和同次构建的元数据生成该文件，将它与 APK 一起作为发布附件上传。
+
+```powershell
+python release-notes/build-phone-update.py 红果Go.apk kotlin-tv/app/build/outputs/apk/release/output-metadata.json
+```
 
 ## 检查记录与反馈
+
+45 版通过 46 项自动测试，覆盖更新通道、后台任务、通知权限和同版本去重。
 
 44 版通过 42 项自动测试，已在模拟器上验证从 43 版覆盖升级、跨季切换和连续选集。不同手机的显示效果可能略有差异。
 

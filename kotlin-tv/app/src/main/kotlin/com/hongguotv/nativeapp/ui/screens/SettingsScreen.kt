@@ -10,6 +10,13 @@ import android.content.Context
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.os.Build
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
+import com.hongguotv.nativeapp.UpdateReminders
 import android.net.Uri
 
 import androidx.activity.compose.BackHandler
@@ -1660,6 +1667,47 @@ private fun androidx.compose.foundation.lazy.LazyListScope.aboutPanel(
             description = "仅检查红果Go手机版发布的安装包",
             value = "检查",
             onClick = { vm.openUpdateDialog() },
+        )
+    }
+    item {
+        val context = LocalContext.current
+        var enabled by remember { mutableStateOf(UpdateReminders.enabled(context)) }
+        var allowed by remember { mutableStateOf(UpdateReminders.permitted(context)) }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+            allowed = UpdateReminders.permitted(context)
+        }
+        fun configure(value: Boolean) {
+            if (!UpdateReminders.configure(context, value)) vm.toast("无法开启提醒，请检查系统通知权限")
+            enabled = UpdateReminders.enabled(context)
+            allowed = UpdateReminders.permitted(context)
+        }
+        fun notificationSettings() {
+            val intent = if (Build.VERSION.SDK_INT >= 26) {
+                Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+            } else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+            runCatching { context.startActivity(intent) }.onFailure { vm.toast("请在系统设置中允许红果Go发送通知") }
+        }
+        val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            if (it) configure(true) else vm.toast("未开启通知，仍可在这里手动检查更新")
+        }
+        SettingRow(
+            title = "后台更新提醒",
+            description = if (enabled && !allowed) "系统通知已关闭，点击前往设置"
+                else "定期检查 GitHub 新版，仅发送通知，不自动下载",
+            toggle = enabled && allowed,
+            onToggle = { value ->
+                when {
+                    !value || UpdateReminders.permitted(context) -> configure(value)
+                    Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                        android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                        !context.getSharedPreferences("phone_updates", Context.MODE_PRIVATE).getBoolean("asked", false) -> {
+                        context.getSharedPreferences("phone_updates", Context.MODE_PRIVATE).edit().putBoolean("asked", true).apply()
+                        permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    else -> notificationSettings()
+                }
+            },
         )
     }
     item { InfoRow("版本", versionName) }

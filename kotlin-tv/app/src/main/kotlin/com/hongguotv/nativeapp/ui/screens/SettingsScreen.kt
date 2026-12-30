@@ -182,6 +182,7 @@ fun SettingsScreen(
         }
     }
     var choice by remember { mutableStateOf<ChoiceRequest?>(null) }
+    var speedOpen by remember { mutableStateOf(false) }
     var slider by remember { mutableStateOf<SliderRequest?>(null) }
     var confirm by remember { mutableStateOf<ConfirmRequest?>(null) }
     var blockEditor by remember { mutableStateOf(false) }
@@ -267,7 +268,7 @@ fun SettingsScreen(
 
     val panelContent: LazyListScope.() -> Unit = {
         when (section) {
-                    SettingsSection.PLAYBACK -> playbackPanel(snapshot, vm) { choice = it }
+                    SettingsSection.PLAYBACK -> playbackPanel(snapshot, vm, onSpeed = { speedOpen = true }) { choice = it }
                     SettingsSection.DANMAKU -> danmakuPanel(snapshot, vm, { choice = it }, { blockEditor = true }, { confirm = it })
                     SettingsSection.APPEARANCE -> appearancePanel(snapshot, vm, { choice = it }) { slider = it }
                     SettingsSection.CONTROL -> controlPanel(snapshot, vm) { choice = it }
@@ -404,6 +405,14 @@ fun SettingsScreen(
         }
     }
 
+    if (speedOpen) {
+        PlaybackSpeedDialog(
+            phone = ui.phone,
+            selected = snapshot.speed,
+            onSelect = vm::setSpeed,
+            onDismiss = { speedOpen = false },
+        )
+    }
     choice?.let { request ->
         ChoiceDialog(
             title = request.title,
@@ -556,6 +565,7 @@ fun SettingsScreen(
 private fun androidx.compose.foundation.lazy.LazyListScope.playbackPanel(
     snapshot: SettingsSnapshot,
     vm: AppViewModel,
+    onSpeed: () -> Unit,
     onChoice: (ChoiceRequest) -> Unit,
 ) {
     item {
@@ -583,15 +593,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.playbackPanel(
     item {
         SettingRow(
             title = "默认倍速",
-            description = "不影响已开始的播放",
+            description = "未单独设置倍速的剧使用此速度",
             value = PlaybackSpeed.label(snapshot.speed),
-            onClick = {
-                onChoice(
-                    ChoiceRequest("默认倍速", PlaybackSpeed.options.map { Choice(it.toString(), PlaybackSpeed.label(it)) }, snapshot.speed.toString()) {
-                        vm.setSpeed(it.toFloatOrNull() ?: 1f)
-                    },
-                )
-            },
+            onClick = onSpeed,
         )
     }
     item {

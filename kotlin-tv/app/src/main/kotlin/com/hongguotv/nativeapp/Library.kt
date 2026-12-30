@@ -194,6 +194,9 @@ class Library(context: Context) {
                 "favoriteUpdates" -> state.updates().let { rows -> { LibraryDisk.updates(rows) } }
                 "favoriteGroups" -> state.groupsSnapshot().let { rows -> { LibraryDisk.groups(rows) } }
                 "searches" -> state.searches().let { rows -> { SearchHistory.encode(rows) } }
+                LibraryDisk.SERIES_SPEEDS -> state.speedOverrides().let { speeds ->
+                    { if (speeds.isEmpty()) null else org.json.JSONObject(speeds).toString() }
+                }
                 "watched" -> state.watched().let { ids -> { ids } }
                 "hidden" -> state.hidden().let { ids -> { ids } }
                 else -> error("Unknown library partition")
@@ -232,8 +235,8 @@ class Library(context: Context) {
     fun unhideAll() { state().unhideAll(); persist("hidden") }
     fun rememberSearch(query: String, type: ContentType) { state().rememberSearch(query, type); persist("searches") }
     fun clearSearches() { state().clearSearches(); persist("searches") }
-    fun removeHistory(id: String) { state().removeHistory(id); persist("progress", "watched"); removeEpisodeProgress(id) }
-    fun clearHistory() { state().clearHistory(); persist("progress", "watched"); clearEpisodeProgress() }
+    fun removeHistory(id: String) { state().removeHistory(id); persist("progress", "watched", LibraryDisk.SERIES_SPEEDS); removeEpisodeProgress(id) }
+    fun clearHistory() { state().clearHistory(); persist("progress", "watched", LibraryDisk.SERIES_SPEEDS); clearEpisodeProgress() }
 
     /** 云同步合并后一次性写回，避免逐条上传/下载造成 N 次磁盘提交。 */
     fun replaceFavoritesMerged(rows: List<Series>) {
@@ -390,6 +393,15 @@ class Library(context: Context) {
     var autoDowngradeNonAligned: Boolean
         get() = prefs.getBoolean("autoDowngradeNonAligned", false)
         set(value) { prefs.edit().putBoolean("autoDowngradeNonAligned", value).apply() }
+    fun seriesSpeed(id: String) = state().seriesSpeed(id)
+    fun setSeriesSpeed(id: String, value: Float?) {
+        if (state().setSeriesSpeed(id, value)) persist(LibraryDisk.SERIES_SPEEDS)
+    }
+    private fun clearSeriesSpeeds() {
+        state().clearSeriesSpeeds()
+        persist(LibraryDisk.SERIES_SPEEDS)
+    }
+
     var playbackSpeed: Float
         get() = state().settings.speed
         set(value) { val next = PlaybackSpeed.normalize(value); if (next != playbackSpeed) { state().settings = state().settings.copy(speed = next); put("playbackSpeed", next) } }
@@ -424,6 +436,7 @@ class Library(context: Context) {
         set(value) { prefs.edit().putBoolean("showScreenBack", value).apply() }
     /** Reset only playback preferences; preserve catalog filters and device/interface preferences. */
     fun resetPlaybackPreferences() {
+        clearSeriesSpeeds()
         val defaults = LibraryDisk.decode(emptyMap<String, Any?>()).settings
         maxQuality = defaults.quality
         playbackSpeed = defaults.speed
@@ -442,6 +455,7 @@ class Library(context: Context) {
 
     /** Restore playback/interface preferences while retaining all user library data. */
     fun resetSettings() {
+        clearSeriesSpeeds()
         val defaults = LibraryDisk.decode(emptyMap<String, Any?>()).settings
         state().settings = defaults
         prefs.edit().remove("videoInfoMode").remove("showNetworkSpeed")

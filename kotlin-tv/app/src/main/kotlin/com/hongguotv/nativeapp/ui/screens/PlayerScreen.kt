@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hongguotv.nativeapp.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
@@ -100,6 +107,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -408,7 +416,7 @@ internal fun LandscapePlayerScreen(
     var showRemaining by remember { mutableStateOf(false) }
     var interaction by remember { mutableIntStateOf(0) }
     var qualityDialog by remember { mutableStateOf(false) }
-    var speedDialog by remember { mutableStateOf(false) }
+    var speedDialog by remember(session.series.id) { mutableStateOf(false) }
     var frameDialog by remember { mutableStateOf(false) }
     // 弹幕设置：在播放页内联弹出，不再跳去设置页（跳走会把播放会话一起销毁）。
     var danmakuOpen by remember { mutableStateOf(false) }
@@ -614,8 +622,8 @@ internal fun LandscapePlayerScreen(
     // 5 秒无操作自动收起控制层；暂停、缓冲、选集、弹幕/定时面板打开时保持显示。
     // 方向键/确定键在控制层内移动焦点会 interaction++ 重置本计时（见根节点 onPreviewKeyEvent），
     // 用户还在操作时状态栏不会消失，停下来 5 秒才收起。
-    LaunchedEffect(interaction, session.playing, session.buffering, episodesOpen, danmakuOpen, sleepOpen) {
-        if (!controlsVisible) return@LaunchedEffect
+    LaunchedEffect(interaction, session.playing, session.buffering, episodesOpen, danmakuOpen, sleepOpen, speedDialog) {
+        if (!controlsVisible || speedDialog) return@LaunchedEffect
         delay(5000)
         if (session.playing && !session.buffering && !episodesOpen && !danmakuOpen && !sleepOpen) controlsVisible = false
     }
@@ -955,9 +963,14 @@ internal fun LandscapePlayerScreen(
         // 第一层触摸滑动阈值（Composable 上下文里换算成 px，pointerInput lambda 内不能调 d()/LocalDensity）。
         val firstLayerSwipeThresholdPx = with(LocalDensity.current) { d(56).toPx() }
         // 手势覆盖层：放在两层视频之上，切集换层时点击/双击行为保持稳定。
+        val phoneGestures = forceShowBack && !introLayer && !episodesOpen && !danmakuOpen &&
+            !sleepOpen && !qualityDialog && !speedDialog && !frameDialog && session.error == null &&
+            session.seasonReservePrompt == null
+        val playbackKey = Triple(session, session.series.id, session.index)
         Box(
             Modifier
                 .fillMaxSize()
+                .speedHoldGesture(phoneGestures, playbackKey, session.rates) { session.playing }
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onTap = {
@@ -995,10 +1008,8 @@ internal fun LandscapePlayerScreen(
                     )
                 }
                 .fullscreenSeekGesture(
-                    enabled = forceShowBack && !introLayer && session.duration > 0 &&
-                        !episodesOpen && !danmakuOpen && !sleepOpen &&
-                        !qualityDialog && !speedDialog && !frameDialog && session.error == null,
-                    playbackKey = Triple(session, session.series.id, session.index),
+                    enabled = phoneGestures && session.duration > 0,
+                    playbackKey = playbackKey,
                     position = { session.position },
                     duration = { session.duration },
                     onPreview = { fullscreenSeekPreview = it },
@@ -1338,6 +1349,8 @@ internal fun LandscapePlayerScreen(
         // 顶部信息与控制
         AnimatedVisibility(visible = controlsVisible, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize()) {
+                // 全屏视频照常铺满，手机操作区单独避开左右挖孔和临时显示的系统栏。
+                val safe = if (forceShowBack) WindowInsets.safeDrawing else WindowInsets(0)
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -1348,6 +1361,7 @@ internal fun LandscapePlayerScreen(
                 Row(
                     Modifier
                         .fillMaxWidth()
+                        .windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
                         .padding(horizontal = ui.gutter, vertical = d(22)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1379,7 +1393,8 @@ internal fun LandscapePlayerScreen(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color(0x99000000), 1f to Color(0xE6000000)))
-                        .padding(horizontal = ui.gutter, vertical = d(24)),
+                        .windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                        .padding(start = ui.gutter, end = ui.gutter, top = d(24), bottom = if (forceShowBack) 4.dp else d(24)),
                 ) {
                     // 剧名下移到进度栏上方：柱状动画 + 剧名 + 元信息，与进度行收紧成一组。
                     Column {
@@ -1443,7 +1458,8 @@ internal fun LandscapePlayerScreen(
                             SeekBar(
                                 position = fullscreenSeekPreview ?: session.position,
                                 duration = session.duration,
-                                playing = session.playing,
+                                playing = session.playing && fullscreenSeekPreview == null,
+                                speed = session.speed,
                                 showRemaining = showRemaining,
                                 onToggleRemaining = { showRemaining = !showRemaining },
                                 onSeek = { session.seekTo(it) },
@@ -1458,19 +1474,28 @@ internal fun LandscapePlayerScreen(
                             IconChip(Icons.Rounded.ArrowBackIosNew, "退出全屏") { onBack() }
                         }
                     }
-                    Spacer(Modifier.height(d(14)))
+                    if (!forceShowBack) Spacer(Modifier.height(d(14)))
                     // 定稿选项行：上一集/下一集 → 选集 → 清晰度 → 倍速 → 弹幕开关/设置 → 定时 → 画面模式。
                     // 上一集/下一集从播放行下移到这里，播放行只留播放键+进度条。
                     // 遥控器提示并入本行末尾，按钮优先完整显示，提示在剩余空间内单行省略。
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(d(10)), verticalAlignment = Alignment.CenterVertically) {
+                        val scroll = if (forceShowBack) Modifier.horizontalScroll(rememberScrollState()) else Modifier
+                        Row(
+                            Modifier.fillMaxWidth().then(scroll),
+                            horizontalArrangement = Arrangement.spacedBy(d(10)),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             IconChip(Icons.Rounded.SkipPrevious, "上一集") { session.previous() }
                             IconChip(Icons.Rounded.SkipNext, "下一集") { session.next() }
-                            ControlChip("选集", Icons.AutoMirrored.Rounded.PlaylistPlay) { episodesOpen = true }
-                            ControlChip(if (session.qualityLabel.isBlank()) "清晰度" else session.qualityLabel, Icons.Rounded.HighQuality) {
+                            ControlChip("选集", Icons.AutoMirrored.Rounded.PlaylistPlay, phone = forceShowBack) { episodesOpen = true }
+                            ControlChip(if (session.qualityLabel.isBlank()) "清晰度" else session.qualityLabel, Icons.Rounded.HighQuality, phone = forceShowBack) {
                                 qualityDialog = true
                             }
-                            ControlChip(PlaybackSpeed.label(session.speed), Icons.Rounded.Speed) { speedDialog = true }
+                            ControlChip(PlaybackSpeed.label(session.rates.fixed), Icons.Rounded.Speed, phone = forceShowBack) {
+                                session.rates.cancelHold()
+                                session.rates.clearNotice()
+                                speedDialog = true
+                            }
                             // 两个弹幕图标（设置页弹幕图标 Subtitles 的副本）：
                             // 开关角标 = 小勾/小叉；设置角标 = 小螺丝（齿轮）。互不抢焦点。
                             DanmakuBadgeChip(
@@ -1508,37 +1533,39 @@ internal fun LandscapePlayerScreen(
                             FrameBadgeChip(session.frameMode) { frameDialog = true }
                             // 画面旋转：单击 +90° 循环，右下角角标显示当前角度；会话内有效、切集保持、退出回设置默认值。
                             RotationBadgeChip(session.screenRotation) { session.rotateScreen() }
-                            // 遥控器提示：保持在按钮行最右，保留原来的图标 + 文字样式，压成单行简化文案。
-                            // 文案由设置的按键映射实时推导，改完设置回播放页即生效；纯展示不抢焦点。
-                            Spacer(Modifier.weight(1f))
-                            val remoteHintOne = remember(
-                                settings.remoteUp,
-                                settings.remoteDown,
-                                settings.remoteMenu,
-                                settings.seekStepSeconds,
-                            ) {
-                                PlaybackExtras.remoteHintSingle(
-                                    up = settings.remoteUp,
-                                    down = settings.remoteDown,
-                                    menu = settings.remoteMenu,
-                                    seekSeconds = settings.seekStepSeconds,
-                                )
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.AutoMirrored.Rounded.PlaylistPlay,
-                                    null,
-                                    tint = Paper.Secondary,
-                                    modifier = Modifier.size(d(18)),
-                                )
-                                Spacer(Modifier.width(d(6)))
-                                Text(
-                                    remoteHintOne,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Paper.Tertiary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                            if (!forceShowBack) {
+                                // 遥控器提示：保持在按钮行最右，保留原来的图标 + 文字样式，压成单行简化文案。
+                                // 文案由设置的按键映射实时推导，改完设置回播放页即生效；纯展示不抢焦点。
+                                Spacer(Modifier.weight(1f))
+                                val remoteHintOne = remember(
+                                    settings.remoteUp,
+                                    settings.remoteDown,
+                                    settings.remoteMenu,
+                                    settings.seekStepSeconds,
+                                ) {
+                                    PlaybackExtras.remoteHintSingle(
+                                        up = settings.remoteUp,
+                                        down = settings.remoteDown,
+                                        menu = settings.remoteMenu,
+                                        seekSeconds = settings.seekStepSeconds,
+                                    )
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.PlaylistPlay,
+                                        null,
+                                        tint = Paper.Secondary,
+                                        modifier = Modifier.size(d(18)),
+                                    )
+                                    Spacer(Modifier.width(d(6)))
+                                    Text(
+                                        remoteHintOne,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Paper.Tertiary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1664,6 +1691,7 @@ internal fun LandscapePlayerScreen(
                 position = session.position,
                 duration = session.duration,
                 playing = session.playing,
+                speed = session.speed,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
@@ -1685,6 +1713,15 @@ internal fun LandscapePlayerScreen(
                     modifier = Modifier.padding(horizontal = d(22), vertical = d(12)),
                 )
             }
+        }
+
+        if (forceShowBack) {
+            SpeedFeedback(
+                session.rates,
+                Modifier.align(Alignment.TopCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(top = if (controlsVisible) 48.dp + d(22) else 0.dp),
+            )
         }
 
         // 选集时点击抽屉外只收起面板，避免误触底层播放控件。
@@ -1901,15 +1938,12 @@ internal fun LandscapePlayerScreen(
         )
     }
     if (speedDialog) {
-        ChoiceDialog(
-            title = "播放速度",
-            choices = PlaybackSpeed.options.map { Choice(it.toString(), PlaybackSpeed.label(it)) },
-            selected = session.speed.toString(),
-            onSelect = { key ->
-                key.toFloatOrNull()?.let(session::changeSpeed)
-                speedDialog = false
-            },
-            onDismiss = { speedDialog = false },
+        PlaybackSpeedDialog(
+            phone = forceShowBack,
+            selected = session.rates.fixed,
+            onSelect = session.rates::select,
+            onDismiss = { speedDialog = false; poke() },
+            rates = session.rates,
         )
     }
     if (frameDialog) {
@@ -2304,21 +2338,35 @@ private fun CircleAction(icon: ImageVector, description: String, size: androidx.
 }
 
 @Composable
-private fun ControlChip(label: String, icon: ImageVector, onClick: () -> Unit) {
+internal fun ControlChip(label: String, icon: ImageVector, phone: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(d(999)))
-            .background(if (focused) Color(0x2EFFFFFF) else Color(0x14FFFFFF))
-            .border(d(1.2f), if (focused) Rouge.Bright else Color(0x22FFFFFF), RoundedCornerShape(d(999)))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = d(13), vertical = d(9)),
-        verticalAlignment = Alignment.CenterVertically,
+    val color = if (focused) Color.White else Paper.Secondary
+    val shape = RoundedCornerShape(d(999))
+    // 手机横屏沿用电视操作行，手指可点范围和字号不跟着电视的缩放系数缩小。
+    val target = if (phone) Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp) else Modifier
+    val padding = if (phone) PaddingValues(horizontal = 9.dp, vertical = 5.dp)
+        else PaddingValues(horizontal = d(13), vertical = d(9))
+    val style = MaterialTheme.typography.labelSmall
+    Box(
+        target.clip(shape).clickable(
+            interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick,
+        ),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, null, tint = if (focused) Color.White else Paper.Secondary, modifier = Modifier.size(d(18)))
-        Spacer(Modifier.width(d(6)))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = if (focused) Color.White else Paper.Secondary, maxLines = 1)
+        Row(
+            Modifier.background(if (focused) Color(0x2EFFFFFF) else Color(0x14FFFFFF), shape)
+                .border(d(1.2f), if (focused) Rouge.Bright else Color(0x22FFFFFF), shape)
+                .padding(padding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, null, tint = color, modifier = Modifier.size(if (phone) 14.dp else d(18)))
+            Spacer(Modifier.width(if (phone) 4.dp else d(6)))
+            Text(
+                label, color = color, maxLines = 1,
+                style = if (phone) style.copy(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp) else style,
+            )
+        }
     }
 }
 
@@ -2891,19 +2939,19 @@ private fun danmakuColorName(mode: Int): String = when (mode) {
  * 锚点变化时校正回真实值。只重组调用方进度条自身，不触发整页重组。
  */
 @Composable
-private fun rememberSmoothProgress(position: Long, duration: Long, playing: Boolean): Float {
+private fun rememberSmoothProgress(position: Long, duration: Long, playing: Boolean, speed: Float): Float {
     if (duration <= 0L) return 0f
     return produceState(
         initialValue = (position.toFloat() / duration).coerceIn(0f, 1f),
-        position, duration, playing,
+        position, duration, playing, speed,
     ) {
-        var anchorMs = position
-        var anchorAtNanos = System.nanoTime()
+        value = (position.toFloat() / duration).coerceIn(0f, 1f)
+        if (!playing) return@produceState
+        val anchorAtNanos = System.nanoTime()
         while (true) {
-            val now = System.nanoTime()
-            // 播放中：从锚点按真实经过时间外推；暂停时定格在锚点。
-            val elapsedMs = if (playing) (now - anchorAtNanos) / 1_000_000L else 0L
-            val shown = (anchorMs + elapsedMs).coerceAtMost(duration)
+            // 两次真实回调之间也按实际倍速走，拖动预览和暂停时定格。
+            val elapsedMs = (System.nanoTime() - anchorAtNanos) / 1_000_000L
+            val shown = (position + (elapsedMs * speed).toLong()).coerceAtMost(duration)
             value = (shown.toFloat() / duration).coerceIn(0f, 1f)
             withFrameNanos { }
         }
@@ -2915,9 +2963,10 @@ private fun PersistentProgress(
     position: Long,
     duration: Long,
     playing: Boolean,
+    speed: Float,
     modifier: Modifier = Modifier,
 ) {
-    val progress = rememberSmoothProgress(position, duration, playing)
+    val progress = rememberSmoothProgress(position, duration, playing, speed)
     Box(
         modifier
             .fillMaxWidth()
@@ -2938,6 +2987,7 @@ private fun SeekBar(
     position: Long,
     duration: Long,
     playing: Boolean,
+    speed: Float,
     showRemaining: Boolean,
     onToggleRemaining: () -> Unit,
     onSeek: (Long) -> Unit,
@@ -2946,7 +2996,7 @@ private fun SeekBar(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val progress = rememberSmoothProgress(position, duration, playing)
+    val progress = rememberSmoothProgress(position, duration, playing, speed)
     val density = LocalDensity.current
     val barHeightFocused = with(density) { d(6).toPx() }
     val barHeightIdle = with(density) { d(4).toPx() }

@@ -19,6 +19,18 @@ class LibraryIndex(data: BackupData, updates: Map<String, FavoriteUpdate> = empt
     private var updateCount = updateRows.values.count { it.added > 0 }
     private var groupById = data.favoriteGroups.filterKeys { it in favoriteIds }
     var settings = data.settings
+    // 只为主动选过倍速的剧写入覆盖值。没有记录时始终跟随全局默认值。
+    private val seriesSpeeds = linkedMapOf<String, Float>()
+
+    fun seriesSpeed(id: String): Float? = seriesSpeeds[id]
+    fun speedOverrides() = seriesSpeeds.toMap()
+    fun setSeriesSpeed(id: String, speed: Float?): Boolean {
+        if (id.isBlank() || (speed != null && speed !in PlaybackSpeed.options)) return false
+        if (seriesSpeeds[id] == speed) return false
+        if (speed == null) seriesSpeeds.remove(id) else seriesSpeeds[id] = speed
+        return true
+    }
+    fun clearSeriesSpeeds() = seriesSpeeds.clear()
 
     fun favorites() = favoriteRows
     fun favorite(id: String) = id in favoriteIds
@@ -86,9 +98,15 @@ class LibraryIndex(data: BackupData, updates: Map<String, FavoriteUpdate> = empt
     fun removeHistory(id: String) {
         historyRows = historyRows.filterNot { it.series.id == id }
         progressById.remove(id)
+        seriesSpeeds.remove(id)
         watchedIds = watchedIds - id
     }
-    fun clearHistory() { historyRows = emptyList(); progressById.clear(); watchedIds = emptySet() }
+    fun clearHistory() {
+        historyRows = emptyList()
+        progressById.clear()
+        watchedIds = emptySet()
+        clearSeriesSpeeds()
+    }
 
     /** 云同步合并后一次性写回收藏全集：重建 id 索引与关联的分组/更新元数据。 */
     fun replaceFavorites(rows: List<Series>) {
@@ -122,6 +140,7 @@ class LibraryIndex(data: BackupData, updates: Map<String, FavoriteUpdate> = empt
 
 /** Keeps the native-library-v1 disk keys and rich local metadata compatible with older APKs. */
 object LibraryDisk {
+    const val SERIES_SPEEDS = "seriesSpeeds-v1"
     fun decode(values: Map<String, *>): LibraryIndex {
         fun rows(key: String) = runCatching { JSONArray(values[key] as? String ?: "[]") }.getOrDefault(JSONArray())
         fun series(key: String): List<Series> {
@@ -151,7 +170,13 @@ object LibraryDisk {
         val groupMap = runCatching { JSONObject(values["favoriteGroups"] as? String ?: "{}") }.getOrDefault(JSONObject())
             .let { o -> o.keys().asSequence().mapNotNull { k -> (o.opt(k) as? String)?.let { k to it } }.toMap() }
         return LibraryIndex(BackupData(series("favorites"), history, ids("watched"),
-            SearchHistory.decode(values["searches"] as? String ?: "[]"), settings, series("later"), ids("hidden"), groupMap), updates)
+            SearchHistory.decode(values["searches"] as? String ?: "[]"), settings, series("later"), ids("hidden"), groupMap), updates).also { index ->
+            val speeds = (values[SERIES_SPEEDS] as? String)?.let { runCatching { JSONObject(it) }.getOrNull() }
+            speeds?.keys()?.forEach { id ->
+                val value = (speeds.opt(id) as? Number)?.toFloat()
+                if (value != null) index.setSeriesSpeed(id, value)
+            }
+        }
     }
     fun series(rows: List<Series>) = JSONArray(rows.map { it.toJson() }).toString()
     fun history(rows: List<BackupProgress>) = JSONArray(rows.map { p ->

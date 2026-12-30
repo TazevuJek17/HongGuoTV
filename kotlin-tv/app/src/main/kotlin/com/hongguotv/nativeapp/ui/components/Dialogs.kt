@@ -8,6 +8,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -150,7 +152,10 @@ fun ChoiceDialog(
         ) {
             Text(title, style = MaterialTheme.typography.titleLarge, color = Paper.Pure, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(d(16)))
-            Column(verticalArrangement = Arrangement.spacedBy(d(8))) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(d(8)),
+            ) {
                 choices.forEachIndexed { index, choice ->
                     val active = choice.key == selected
                     ChoiceRow(choice, active, if (index == selectedIndex) initialFocus else null) {

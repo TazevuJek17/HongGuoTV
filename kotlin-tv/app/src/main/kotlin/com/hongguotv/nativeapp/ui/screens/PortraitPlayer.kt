@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -85,14 +86,19 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import com.hongguotv.core.PlaybackSpeed
 import com.hongguotv.nativeapp.R
 import com.hongguotv.nativeapp.ui.player.PlayerSession
 import com.hongguotv.nativeapp.ui.theme.Ink
@@ -171,6 +177,13 @@ fun PortraitPlayerScreen(
     var locked by remember { mutableStateOf(false) }
     var episodesOpen by remember { mutableStateOf(false) }
     var danmakuSettingsOpen by remember { mutableStateOf(false) }
+    var speedOpen by remember(session.series.id) { mutableStateOf(false) }
+    var headerHeightPx by remember { mutableIntStateOf(0) }
+    val openSpeed: () -> Unit = {
+        session.rates.cancelHold()
+        session.rates.clearNotice()
+        speedOpen = true
+    }
 
     // 手势浮层（亮度/音量/进度）：hudToken 让同样的文本也能重新触发动画。
     var hud by remember { mutableStateOf<PlayerHud?>(null) }
@@ -220,8 +233,8 @@ fun PortraitPlayerScreen(
     }
 
     // 控制层 3.5 秒无操作自动收起；暂停/缓冲/选集面板打开时保持。
-    LaunchedEffect(interaction, controlsVisible, session.playing, session.buffering, episodesOpen, danmakuSettingsOpen, seekPreviewMs) {
-        if (!controlsVisible || locked || seekPreviewMs != null) return@LaunchedEffect
+    LaunchedEffect(interaction, controlsVisible, session.playing, session.buffering, episodesOpen, danmakuSettingsOpen, speedOpen, seekPreviewMs) {
+        if (!controlsVisible || locked || speedOpen || seekPreviewMs != null) return@LaunchedEffect
         delay(3500)
         if (session.playing && !session.buffering && !episodesOpen && !danmakuSettingsOpen) controlsVisible = false
     }
@@ -245,6 +258,7 @@ fun PortraitPlayerScreen(
 
     BackHandler {
         when {
+            speedOpen -> speedOpen = false
             danmakuSettingsOpen -> danmakuSettingsOpen = false
             locked -> locked = false
             episodesOpen -> episodesOpen = false
@@ -275,7 +289,9 @@ fun PortraitPlayerScreen(
             },
     ) {
         if (!isVerticalVideo) {
-            PortraitTopControls(session, onBack, onEnterFullscreen, { episodesOpen = true })
+            PortraitTopControls(
+                session.index + 1, session.rates.fixed, onBack, onEnterFullscreen, { episodesOpen = true }, openSpeed,
+            )
         }
         // 视频区统一吃满 TopBar 以下的全部空间。
         // 这样手势层才能覆盖整块区域——上下黑边也能滑动切集，
@@ -327,12 +343,17 @@ fun PortraitPlayerScreen(
             Box(
                 Modifier
                     .fillMaxSize()
+                    .speedHoldGesture(
+                        enabled = !locked && !episodesOpen && !danmakuSettingsOpen && !speedOpen &&
+                            session.error == null && session.seasonReservePrompt == null,
+                        playbackKey = Triple(session, session.series.id, session.index),
+                        rates = session.rates,
+                    ) { session.playing && !swipeAnimating && !switchingEpisode }
                     .then(
                         if (locked) Modifier else Modifier.pointerInput(Unit) {
                             var lastTapAt = 0L
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
-                                val downX = down.position.x
                                 val widthPx = size.width.toFloat().coerceAtLeast(1f)
                                 var totalX = 0f
                                 var totalY = 0f
@@ -344,6 +365,13 @@ fun PortraitPlayerScreen(
                                 while (true) {
                                     val event = awaitPointerEvent()
                                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (change.isConsumed || event.changes.size != 1) {
+                                        seekPreviewMs = null
+                                        dragging = false
+                                        dragY = 0f
+                                        lastTapAt = 0L
+                                        break
+                                    }
                                     if (change.pressed) {
                                         val dx = change.positionChange().x
                                         val dy = change.positionChange().y
@@ -486,10 +514,11 @@ fun PortraitPlayerScreen(
                 Box(Modifier.fillMaxSize()) {
                     if (isVerticalVideo) {
                         PortraitTopControls(
-                            session, onBack, onEnterFullscreen, { episodesOpen = true },
-                            Modifier.align(Alignment.TopCenter).background(
-                                Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)),
-                            ),
+                            session.index + 1, session.rates.fixed, onBack, onEnterFullscreen,
+                            { episodesOpen = true }, openSpeed,
+                            Modifier.align(Alignment.TopCenter)
+                                .onSizeChanged { headerHeightPx = it.height }
+                                .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent))),
                         )
                     }
                     if (!isVerticalVideo) {
@@ -709,6 +738,11 @@ fun PortraitPlayerScreen(
                 }
             }
 
+            val feedbackTop = if (isVerticalVideo && controlsVisible) {
+                with(LocalDensity.current) { headerHeightPx.toDp() }
+            } else 0.dp
+            SpeedFeedback(session.rates, Modifier.align(Alignment.TopCenter).padding(top = feedbackTop))
+
             if (danmakuSettingsOpen) {
                 PhoneDanmakuSettings(session) { danmakuSettingsOpen = false; poke() }
             }
@@ -810,59 +844,74 @@ fun PortraitPlayerScreen(
                 }
             }
         }
-
+    }
+    if (speedOpen) {
+        PlaybackSpeedDialog(
+            phone = true,
+            selected = session.rates.fixed,
+            onSelect = session.rates::select,
+            onDismiss = { speedOpen = false; poke() },
+            rates = session.rates,
+        )
     }
 }
 
 @Composable
-private fun PortraitTopControls(
-    session: PlayerSession,
+internal fun PortraitTopControls(
+    episodeNumber: Int,
+    speed: Float,
     onBack: () -> Unit,
     onEnterFullscreen: () -> Unit,
     onEpisodes: () -> Unit,
+    onSpeed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier.fillMaxWidth().padding(horizontal = d(6), vertical = d(6)),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(d(38)).clip(CircleShape).clickable { onBack() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.ArrowBackIosNew,
-                contentDescription = "返回",
-                tint = Paper.Pure,
-                modifier = Modifier.size(d(18)),
-            )
+    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
+        val title = "第 $episodeNumber 集"
+        val speedText = PlaybackSpeed.label(speed)
+        val measurer = rememberTextMeasurer()
+        val titleStyle = MaterialTheme.typography.titleSmall
+        val normal = MaterialTheme.typography.labelMedium
+        val compact = normal.copy(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp)
+        // 用户界面缩放和系统字号可以同时放大。按钮无法并排时只取消额外的界面缩放，
+        // 保留系统字体缩放和 48dp 触控范围，集数不够放时只显示数字。
+        val density = LocalDensity.current
+        val remaining = with(density) {
+            val action = 48.dp.roundToPx()
+            val speedWidth = measurer.measure(speedText, normal).size.width + 2 * 6.dp.roundToPx()
+            val episodesWidth = measurer.measure("选集", normal).size.width + 2 * 4.dp.roundToPx()
+            constraints.maxWidth - action * 2 - maxOf(action, speedWidth) - maxOf(action, episodesWidth)
         }
-        Text(
-            "第 ${session.index + 1} 集",
-            style = MaterialTheme.typography.titleSmall,
-            color = Paper.Primary,
-        )
-        Spacer(Modifier.weight(1f))
-        Text(
-            formatSpeed(session.speed),
-            style = MaterialTheme.typography.labelMedium,
-            color = Paper.Secondary,
-            modifier = Modifier
-                .clip(RoundedCornerShape(d(999)))
-                .clickable { session.changeSpeed(nextSpeed(session.speed)) }
-                .padding(horizontal = d(10), vertical = d(6)),
-        )
-        IconAction(Icons.Rounded.Fullscreen, "全屏观看", 22.dp) { onEnterFullscreen() }
-        // 选集入口放在顶栏：底部那行常驻把手太占画面
-        Text(
-            "选集",
-            style = MaterialTheme.typography.labelMedium,
-            color = Paper.Secondary,
-            modifier = Modifier
-                .clip(RoundedCornerShape(d(999)))
-                .clickable { onEpisodes() }
-                .padding(horizontal = d(10), vertical = d(6)),
-        )
+        val labelStyle = if (measurer.measure(episodeNumber.toString(), normal).size.width > remaining) {
+            compact
+        } else normal
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconAction(Icons.Rounded.ArrowBackIosNew, "返回", 18.dp, onBack)
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val full = measurer.measure(title, titleStyle).size.width <= constraints.maxWidth
+                Text(
+                    if (full) title else episodeNumber.toString(),
+                    modifier = Modifier.semantics { contentDescription = title },
+                    style = if (full) titleStyle else labelStyle,
+                    color = Paper.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            val target = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(24.dp))
+            Box(
+                target.clickable(role = Role.Button, onClickLabel = "选择播放倍速", onClick = onSpeed)
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(speedText, style = labelStyle, color = Paper.Secondary, maxLines = 1, softWrap = false)
+            }
+            IconAction(Icons.Rounded.Fullscreen, "全屏观看", 22.dp, onEnterFullscreen)
+            Box(
+                target.clickable(role = Role.Button, onClick = onEpisodes).padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("选集", style = labelStyle, color = Paper.Secondary, maxLines = 1, softWrap = false)
+            }
+        }
     }
 }
 
@@ -1051,14 +1100,4 @@ private fun WideVideoInfoPanel(
             )
         }
     }
-}
-
-private fun formatSpeed(speed: Float): String =
-    if (speed == speed.toInt().toFloat()) "${speed.toInt()}x" else "${speed}x"
-
-private val SPEED_STEPS = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
-
-private fun nextSpeed(current: Float): Float {
-    val idx = SPEED_STEPS.indexOfFirst { abs(it - current) < 0.01f }
-    return SPEED_STEPS[(idx + 1).mod(SPEED_STEPS.size)]
 }

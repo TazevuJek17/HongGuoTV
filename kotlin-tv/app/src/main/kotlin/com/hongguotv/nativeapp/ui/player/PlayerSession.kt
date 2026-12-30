@@ -234,8 +234,10 @@ class PlayerSession(
     val decodeError: Boolean get() = errorKind == ERROR_KIND_DECODE
     var qualityLabel by mutableStateOf("")
         private set
-    var speed by mutableFloatStateOf(library.playbackSpeed)
-        private set
+    internal val rates = PlaybackRates(
+        initialSeries.id, library.playbackSpeed, library::seriesSpeed, library::setSeriesSpeed, ::applyPlaybackRate,
+    )
+    val speed: Float get() = rates.effective
     var frameMode by mutableStateOf(library.frameMode)
         private set
     /** 画面旋转（会话级）：进入播放页读全局默认值，单击图标循环 +90°；切集保持，退出重进回到全局默认。 */
@@ -778,6 +780,7 @@ class PlayerSession(
 
         override fun onPlayerError(playerError: PlaybackException) {
             if (released || owner !== player) return
+            rates.cancelHold()
             PlaybackDiagnostics.event("PLAYER_ERROR", "code=${playerError.errorCode} ${playerError.errorCodeName}", mapOf(
                 "episodeIndex" to index, "positionMs" to owner.currentPosition,
                 "message" to (playerError.message ?: "").take(500),
@@ -1084,6 +1087,7 @@ class PlayerSession(
                 }
             }
             AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                rates.cancelHold()
                 if (player?.isPlaying == true) {
                     resumeOnAudioFocusGain = true
                     runCatching { player?.pause() }
@@ -1554,6 +1558,7 @@ class PlayerSession(
     fun prepare(targetIndex: Int, startMs: Long, allowStandbyWait: Boolean = true) {
         if (released) return
         if (targetIndex !in episodes.indices) return
+        rates.cancelHold()
         // 新一轮准备重置首帧状态：递增 generation、归零 ready，保证首帧事件与当前剧/集对应。
         firstFrameGeneration += 1
         firstFrameReady = false
@@ -1846,6 +1851,7 @@ class PlayerSession(
         ))
         switchingTo = -1
         val queued = queuedStream?.takeIf { queuedIndex == newIndex }
+        rates.cancelHold()
         saveLeavingEpisode(newIndex)
         val previous = remote
         index = newIndex
@@ -2233,6 +2239,7 @@ class PlayerSession(
             "standbyFirstFrameAt" to standbyFirstFrameAt, "standbyQuality" to standbyQuality,
             "mainPositionMs" to (player?.currentPosition ?: -1L),
         ))
+        rates.cancelHold()
         saveLeavingEpisode(targetIndex)
         switchingTo = -1
         index = targetIndex
@@ -2987,6 +2994,7 @@ class PlayerSession(
     fun pause() {
         // 用户主动暂停：焦点回来就不该再自动续播。
         resumeOnAudioFocusGain = false
+        rates.cancelHold()
         playbackGate.pause()
         player?.pause()
     }
@@ -2997,6 +3005,7 @@ class PlayerSession(
      */
     fun onAppBackground() {
         if (released) return
+        rates.cancelHold()
         // 缓冲时 isPlaying 为 false，但 playWhenReady 仍可能在退后台后触发起播。
         val requested = player?.playWhenReady == true && player?.playbackState != Player.STATE_ENDED
         playbackGate.background(requested)
@@ -3100,6 +3109,7 @@ class PlayerSession(
             duration = 0L
             nonAlignedDowngraded = false
             series = next.series
+            rates.enterSeries(series.id)
             episodes = next.episodes
             // 换季后选集抽屉要显示新一季看过的集：清掉旧季进度并从本地读回。
             reloadEpisodeProgress()
@@ -3137,6 +3147,7 @@ class PlayerSession(
         qualityOverride = null
         error = null
         series = next
+        rates.enterSeries(series.id)
         episodes = nextEpisodes
         // 换剧后选集抽屉显示新剧看过的集：清掉旧剧进度并从本地读回。
         reloadEpisodeProgress()
@@ -3186,8 +3197,8 @@ class PlayerSession(
         }
     }
 
-    fun changeSpeed(value: Float) {
-        speed = value
+    private fun applyPlaybackRate(value: Float) {
+        if (released) return
         player?.setPlaybackSpeed(value)
         standbyPlayer?.setPlaybackSpeed(value)
     }
@@ -3371,6 +3382,7 @@ class PlayerSession(
 
     fun release() {
         if (released) return
+        rates.cancelHold()
         val releaseStartedAt = android.os.SystemClock.elapsedRealtime()
         PlaybackDiagnostics.event("PLAYER_RELEASE_BEGIN", "PlayerSession release", mapOf(
             "episodeIndex" to index, "positionMs" to position, "mediaItemCount" to (player?.mediaItemCount ?: -1),

@@ -69,6 +69,7 @@ import com.hongguotv.nativeapp.ui.theme.d
 fun PortraitDetailScreen(
     state: DetailState,
     onBack: () -> Unit,
+    onRetry: () -> Unit,
     onPlay: (Int, Long) -> Unit,
     onFavorite: () -> Unit,
     onSeries: (Series) -> Unit,
@@ -85,7 +86,8 @@ fun PortraitDetailScreen(
         onPlay(index, if (index == state.resumeIndex) state.resumePosition else 0L)
     }
     val isUpcoming = state.seasons.any { it.series.id == series.id && it.upcoming } ||
-        episodes.singleOrNull() == series.id || (episodes.size <= 1 && series.episodes.isEmpty())
+        episodes.singleOrNull() == series.id
+    val failed = state.error != null || (!state.loading && episodes.isEmpty() && !isUpcoming)
 
     // 让短简介下方的留白、选集和操作栏共用同一底色。
     Column(Modifier.fillMaxSize().background(Ink.Deep)) {
@@ -175,7 +177,12 @@ fun PortraitDetailScreen(
                                 )
                                 Spacer(Modifier.height(d(4)))
                                 Text(
-                                    "全${if (episodes.isNotEmpty()) episodes.size else series.episodes.size}集",
+                                    when {
+                                        state.loading -> "正在加载…"
+                                        failed -> "剧集加载失败"
+                                        isUpcoming -> "待上线"
+                                        else -> "全${episodes.size}集"
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Paper.Tertiary,
                                 )
@@ -210,7 +217,19 @@ fun PortraitDetailScreen(
                             modifier = Modifier.padding(horizontal = gutter, vertical = gap),
                         )
                     }
-                } else if (!isUpcoming) {
+                } else if (failed || state.loading || isUpcoming) {
+                    item {
+                        Text(
+                            when {
+                                state.loading -> "正在加载选集…"
+                                failed -> "暂时无法获取剧集，请重试"
+                                else -> "本季暂未上线"
+                            },
+                            color = Paper.Secondary, style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(horizontal = gutter, vertical = gap),
+                        )
+                    }
+                } else {
                     items((episodes.size + columns - 1) / columns) { row ->
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = gutter).padding(bottom = gap),
@@ -222,6 +241,7 @@ fun PortraitDetailScreen(
                                 else EpisodeButton(
                                     index = index,
                                     active = index == state.resumeIndex,
+                                    progress = state.episodeProgress[index] ?: 0f,
                                     modifier = Modifier.weight(1f),
                                     onClick = { playEpisode(index) },
                                 )
@@ -246,14 +266,17 @@ fun PortraitDetailScreen(
                     .height(48.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (isUpcoming) Ink.SurfaceHigh else Rouge.Core)
-                    .clickable {
-                        if (isUpcoming) onReserveToggle()
-                        else onPlay(state.resumeIndex, state.resumePosition)
+                    .clickable(enabled = !state.loading) {
+                        when {
+                            failed -> onRetry()
+                            isUpcoming -> onReserveToggle()
+                            else -> onPlay(state.resumeIndex, state.resumePosition)
+                        }
                     },
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (!isUpcoming) {
+                    if (!isUpcoming && !failed && !state.loading) {
                         Icon(
                             Icons.Rounded.PlayArrow,
                             contentDescription = null,
@@ -264,6 +287,8 @@ fun PortraitDetailScreen(
                     }
                     Text(
                         when {
+                            state.loading -> "加载中…"
+                            failed -> "重新加载"
                             isUpcoming -> if (reserved) "取消预约" else "立即预约"
                             state.resumeProgress != null -> "继续第 ${state.resumeIndex + 1} 集"
                             else -> "播放第 1 集"
@@ -296,7 +321,7 @@ fun PortraitDetailScreen(
 }
 
 @Composable
-private fun EpisodeButton(index: Int, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun EpisodeButton(index: Int, active: Boolean, progress: Float, modifier: Modifier, onClick: () -> Unit) {
     Box(
         modifier
             .height(48.dp)
@@ -311,6 +336,12 @@ private fun EpisodeButton(index: Int, active: Boolean, modifier: Modifier, onCli
             color = if (active) inkOnAccent else Paper.Primary,
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
         )
+        if (!active && progress > 0f) {
+            Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = 8.dp, vertical = 5.dp)
+                .fillMaxWidth().height(2.dp).background(Ink.Line, CircleShape)) {
+                Box(Modifier.fillMaxWidth(progress.coerceAtMost(1f)).height(2.dp).background(Paper.Secondary, CircleShape))
+            }
+        }
         if (active) {
             Icon(
                 Icons.Rounded.PlayArrow,

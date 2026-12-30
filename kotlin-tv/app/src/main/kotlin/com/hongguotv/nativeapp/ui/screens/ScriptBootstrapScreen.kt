@@ -129,7 +129,7 @@ private fun BrandMark() {
 @Composable
 private fun BootstrapCopy(failed: Boolean, state: ScriptSetupState) {
     Text(
-        text = if (failed) "数据接口下载失败" else "正在准备数据接口",
+        text = if (failed) "数据接口准备失败" else "正在准备数据接口",
         style = MaterialTheme.typography.headlineSmall,
         color = Paper.Pure,
     )
@@ -210,16 +210,18 @@ private fun BootstrapCard(
             if (failed) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TvButton(
-                        text = "重新下载",
+                        text = "重试",
                         onClick = onRetry,
                         focusRequester = retryFocus,
                     )
-                    Spacer(Modifier.width(d(20)))
-                    Text(
-                        text = "六条线路会自动择优；若一直失败，请确认电视已连上互联网。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Paper.Tertiary,
-                    )
+                    if (!state.engineUnavailable) {
+                        Spacer(Modifier.width(d(20)))
+                        Text(
+                            text = "若多次重试仍然失败，请检查网络连接。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Paper.Tertiary,
+                        )
+                    }
                 }
             } else {
                 Row(

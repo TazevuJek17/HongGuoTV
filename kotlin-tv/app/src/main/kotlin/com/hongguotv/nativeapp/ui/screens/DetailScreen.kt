@@ -137,12 +137,14 @@ fun DetailScreen(
     onCreatorFollow: () -> Unit = {},
     onCreatorLoadMoreWorks: () -> Unit = {},
     onReviewLoadMore: () -> Unit = {},
+    onRetry: () -> Unit = onBack,
 ) {
     // 手机竖屏走红果式版式（黑底画面 + 白色内容卡）；电视端继续用下面的横向布局。
     if (ui.phone) {
         PortraitDetailScreen(
             state = state,
             onBack = onBack,
+            onRetry = onRetry,
             onPlay = onPlay,
             onFavorite = onFavorite,
             onSeries = onSeries,
@@ -181,7 +183,7 @@ fun DetailScreen(
         val detail = state.detail
         when {
             state.loading && detail == null -> LoadingState(label = "正在打开剧集")
-            state.error != null && detail == null -> ErrorState(state.error, onBack)
+            state.error != null && detail == null -> ErrorState(state.error, onRetry)
             detail != null -> DetailContent(
                 state = state,
                 detail = detail,

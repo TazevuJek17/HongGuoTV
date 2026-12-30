@@ -1687,7 +1687,12 @@ internal fun LandscapePlayerScreen(
             }
         }
 
-        // 选集抽屉
+        // 选集时点击抽屉外只收起面板，避免误触底层播放控件。
+        if (episodesOpen) {
+            Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                detectTapGestures(onTap = { episodesOpen = false; poke() })
+            })
+        }
         AnimatedVisibility(
             visible = episodesOpen,
             enter = slideInHorizontally { it } + fadeIn(),
@@ -1706,6 +1711,7 @@ internal fun LandscapePlayerScreen(
                     .width(d(470))
                     .fillMaxHeight()
                     .background(Color(0xF20B0B0B))
+                    .pointerInput(Unit) { detectTapGestures(onTap = {}) }
                     .border(d(1f), Color(0x14FFFFFF), RoundedCornerShape(topStart = d(24), bottomStart = d(24)))
                     .padding(d(24)),
             ) {

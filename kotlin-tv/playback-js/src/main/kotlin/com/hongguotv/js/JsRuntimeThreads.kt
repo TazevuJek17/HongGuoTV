@@ -13,7 +13,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.util.ArrayDeque
-import kotlin.coroutines.resume
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -107,6 +106,7 @@ internal object JsRuntimeThreads {
 
     /** 进程内所有 QuickJs.create 只发生在 ensurePool 里、且在此锁与 runtimeGate 下串行。 */
     private val initGate = Mutex()
+    private var initializedCount = 0
     @Volatile private var poolReady = false
 
     /** 当前生效的并发档位 key 与交互预留数，仅在变化时同步给闸门并打日志。 */
@@ -185,10 +185,9 @@ internal object JsRuntimeThreads {
                     false
                 }
             }
-            if (granted) cont.resume(Unit)
+            if (granted) grant(cont)
             cont.invokeOnCancellation {
-                // 取消可能发生在入队后：从两条队列里摘除自己；若已被 drain 授权(resume)
-                // 则不在队列中，这种情况下 release 责任在调用方的 finally，不能重复扣减。
+                // 未获许可时取消只需移出队列。获许可后、调用方恢复前取消由 grant 退还许可。
                 synchronized(lock) {
                     interactiveWaiters.remove(cont)
                     backgroundWaiters.remove(cont)
@@ -238,18 +237,22 @@ internal object JsRuntimeThreads {
          * 顺序不能反：后台先放会让它把刚腾出来的位占掉，交互又得等下一轮。
          * 后台队列里排在前面的任务优先，保持 FIFO 不插队。
          */
+        private fun grant(waiter: CancellableContinuation<Unit>) {
+            waiter.resume(Unit) { _, _, _ -> release() }
+        }
+
         private fun drainWaitersLocked() {
             while (inUse < permits) {
                 // pollFirst 是平台可空类型：队列非空时才取，取不到直接结束（不预扣 inUse）。
                 val waiter = interactiveWaiters.pollFirst() ?: break
                 inUse++
-                waiter.resume(Unit)
+                grant(waiter)
             }
             val bgLimit = backgroundLimitLocked()
             while (inUse < bgLimit) {
                 val waiter = backgroundWaiters.pollFirst() ?: break
                 inUse++
-                waiter.resume(Unit)
+                grant(waiter)
             }
         }
     }
@@ -267,11 +270,13 @@ internal object JsRuntimeThreads {
             if (poolReady) return
             withContext(dispatcher) {
                 runtimeGate.withLock {
-                    repeat(MAX_POOL_SIZE) {
+                    // 首次调用被取消后接着初始化，避免重复向已有实例的定长队列写满后永久等待。
+                    while (initializedCount < MAX_POOL_SIZE) {
                         val js = QuickJs.create(dispatcher)
                         js.memoryLimit = MEMORY_LIMIT
                         js.maxStackSize = 4L * 1024 * 1024
-                        pool.send(js)
+                        check(pool.trySend(js).isSuccess)
+                        initializedCount++
                     }
                 }
             }
@@ -292,7 +297,11 @@ internal object JsRuntimeThreads {
         ensurePool()
         applyConcurrency()
         gate.acquire(interactive)
-        return pool.receive()
+        // 已获得许可，池中必有可借实例。不要在许可与实例交接之间再挂起。
+        return pool.tryReceive().getOrNull() ?: run {
+            gate.release()
+            error("QuickJS pool exhausted despite a granted permit")
+        }
     }
 
     /** 归还 runtime。超时/异常同样归还——官方支持中断后复用，下次借出会重建 globalThis。 */

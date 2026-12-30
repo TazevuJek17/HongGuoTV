@@ -37,7 +37,12 @@ sealed interface Route {
          */
         val startupCandidates: List<com.hongguotv.core.Series> = emptyList(),
         val startupIndex: Int = 0,
-    ) : Route
+        val detailFrom: Route? = null,
+    ) : Route {
+        // 跨季连播后以播放器实际所在的季为准，返回详情不能再次自动播放。
+        fun backTarget(current: com.hongguotv.core.Series = series): Route =
+            if (startupCandidates.isNotEmpty()) Main else Detail(current.id, current, from = detailFrom)
+    }
     data class Collection(val kind: CollectionKind) : Route
 
     /**

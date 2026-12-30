@@ -89,6 +89,9 @@ data class RankingState(
     val updatedText: String = "",
 )
 
+internal fun com.hongguotv.core.Detail.canPlayEpisodes() =
+    episodes.isNotEmpty() && episodes.singleOrNull() != series.id
+
 data class SearchState(
     val query: String = "",
     val type: ContentType? = null,
@@ -103,7 +106,18 @@ data class SearchState(
     val error: String? = null,
     val submitted: Boolean = false,
     val keyboardVisible: Boolean = false,
-)
+) {
+    fun editing(text: String) = copy(
+        query = text, error = null, submitted = false, searching = false, page = 1,
+        results = emptyList(), suggestions = emptyList(), hasMore = true,
+    )
+
+    fun appendPage(items: List<Series>, more: Boolean): SearchState {
+        val merged = (results + items).distinctBy { it.id }
+        return copy(results = merged, page = page + 1, searching = false, error = null,
+            hasMore = more && merged.size > results.size)
+    }
+}
 
 data class DetailState(
     val loading: Boolean = true,
@@ -459,6 +473,7 @@ data class AppState(
  * 全新安装、或当前版与上一版都损坏。下载成功后复位，主界面才开始渲染。
  */
 data class ScriptSetupState(
+    val engineUnavailable: Boolean = false,
     val preparing: Boolean = false,
     val error: String? = null,
 ) {

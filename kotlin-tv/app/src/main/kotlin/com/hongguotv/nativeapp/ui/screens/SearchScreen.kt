@@ -34,6 +34,10 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -102,18 +106,19 @@ fun SearchScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val gridState = rememberLazyGridState()
+    val gridState = androidx.compose.runtime.key(state.query, state.type, state.submitted) { rememberLazyGridState() }
+    val phone = ui.phone
     val focusManager = LocalFocusManager.current
     val ime = LocalSoftwareKeyboardController.current
     var fieldFocused by remember { mutableStateOf(false) }
-    val shouldLoadMore by remember {
+    val shouldLoadMore by remember(gridState) {
         derivedStateOf {
-            val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return@derivedStateOf false
             last >= gridState.layoutInfo.totalItemsCount - 8
         }
     }
     androidx.compose.runtime.LaunchedEffect(shouldLoadMore, state.results.size) {
-        if (shouldLoadMore && state.submitted) onLoadMore()
+        if (shouldLoadMore && state.submitted && state.error == null) onLoadMore()
     }
 
     // 返回键分层：先退出输入态（收起系统输入法），再收起屏幕键盘，最后才离开搜索页。
@@ -123,11 +128,17 @@ fun SearchScreen(
                 focusManager.clearFocus()
                 ime?.hide()
             }
-            state.keyboardVisible -> onKeyboard()
+            state.keyboardVisible && !phone -> onKeyboard()
             else -> onBack()
         }
     }
 
+    fun submit(query: String) {
+        if (query.isBlank()) return
+        focusManager.clearFocus()
+        ime?.hide()
+        onSubmit(query)
+    }
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -154,15 +165,16 @@ fun SearchScreen(
                     query = state.query,
                     onQuery = onQuery,
                     onClear = onClear,
+                    onSearch = { submit(state.query) },
                     onFocusChanged = { fieldFocused = it },
                     modifier = (if (ui.phone) Modifier else Modifier.widthIn(min = d(420), max = d(760))).weight(1f),
                 )
                 Spacer(Modifier.width(d(14)))
-                TvButton("搜索", onClick = { focusManager.clearFocus(); ime?.hide(); onSubmit(state.query) }, tone = ButtonTone.Primary)
+                TvButton("搜索", onClick = { submit(state.query) }, tone = ButtonTone.Primary)
             }
 
             if (!state.submitted) {
-                IdleSearchBody(state, onHistory, onSubmit, onClearHistory)
+                IdleSearchBody(state, { q -> focusManager.clearFocus(); ime?.hide(); onHistory(q) }, ::submit, onClearHistory)
             } else {
                 Row(
                     Modifier.padding(start = ui.gutter, end = ui.gutter, top = d(18)),
@@ -180,9 +192,9 @@ fun SearchScreen(
                 when {
                     state.searching && state.results.isEmpty() -> LoadingState(label = "正在搜索「${state.query}」")
                     state.error != null && state.results.isEmpty() -> EmptyState(
-                        title = "没有搜到结果",
+                        title = "搜索失败",
                         subtitle = state.error.orEmpty(),
-                        action = { TvButton("换个关键词", { onClear() }, tone = ButtonTone.Ghost) },
+                        action = { TvButton("重试", { submit(state.query) }, tone = ButtonTone.Ghost) },
                     )
                     state.results.isEmpty() -> EmptyState(
                         title = "没有找到「${state.query}」",
@@ -204,6 +216,14 @@ fun SearchScreen(
                                 fillWidth = true,
                                 subtitle = series.tags.take(14).ifBlank { series.badge },
                             )
+                        }
+                        if (state.error != null || state.searching) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    if (state.error != null) TvButton("加载失败，点击重试", onLoadMore, tone = ButtonTone.Ghost)
+                                    else Text("正在加载…", color = Paper.Secondary)
+                                }
+                            }
                         }
                     }
                 }
@@ -272,6 +292,7 @@ private fun SearchField(
     query: String,
     onQuery: (String) -> Unit,
     onClear: () -> Unit,
+    onSearch: () -> Unit,
     onFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -304,6 +325,8 @@ private fun SearchField(
                 value = query,
                 onValueChange = onQuery,
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                 textStyle = MaterialTheme.typography.titleLarge.copy(color = Paper.Pure, fontWeight = FontWeight.Medium),
                 cursorBrush = SolidColor(Rouge.Bright),
                 interactionSource = interaction,

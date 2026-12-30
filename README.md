@@ -6,11 +6,11 @@
 
 ## 下载
 
-- [下载红果Go 2.2.2-phone.45](https://github.com/TazevuJek17/HongGuoTV/releases/tag/phone-v2.2.2-45)
+- [下载红果Go 2.2.2-phone.46](https://github.com/TazevuJek17/HongGuoTV/releases/tag/phone-v2.2.2-46)
 - [红果Go 宣传片](https://github.com/TazevuJek17/HongGuoTV/releases/download/phone-v2.2.2-37/HongGuoGo-promo.mp4)
 - [所有发布版本](https://github.com/TazevuJek17/HongGuoTV/releases)
 
-当前安装包：`com.x.hongguotv.review`，versionCode：`2026121345`。可与上游原版并行安装。沿用此前手机适配版的调试证书签名，可覆盖同签名适配版；与上游原版的签名不同。
+当前安装包：`com.x.hongguotv.review`，versionCode：`2026121346`。可与上游原版并行安装。沿用此前手机适配版的调试证书签名，可覆盖同签名适配版；与上游原版的签名不同。
 
 ## 手机适配内容
 
@@ -19,6 +19,14 @@
 - 横屏全屏保留 TV 播放界面，支持返回竖屏及左右滑动调整进度。
 - 手机弹幕设置支持字号、不透明度、速度和显示区域调整。
 - 播放进度条使用较小的可见滑块，同时保留触摸操作空间。
+
+### 46 版更新
+
+- 从搜索或历史记录打开详情，返回时保留原来的浏览位置。跨季播放后返回当前季的详情页。
+- 搜索支持键盘提交和失败重试，翻页时自动去重。详情页与「接着看」使用同一条续播记录，选集时可查看已看进度。
+- 修复快速切剧时可能出现的加载卡顿，以及切到后台后视频突然出声的问题。
+
+43 至 45 版可在「我的 → 设置 → 关于」点击「检查更新」。详见 [46 版更新说明](release-notes/phone.46.md)。
 
 ### 45 版更新
 
@@ -67,8 +75,8 @@ Windows PowerShell 构建调试包：
 cd kotlin-tv
 $env:HONGGUOTV_APPLICATION_ID = "com.x.hongguotv.review"
 $env:HONGGUOTV_APP_LABEL = "红果Go"
-$env:HONGGUOTV_VERSION_NAME = "2.2.2-phone.45"
-$env:HONGGUOTV_VERSION_CODE = "2026121345"
+$env:HONGGUOTV_VERSION_NAME = "2.2.2-phone.46"
+$env:HONGGUOTV_VERSION_CODE = "2026121346"
 .\gradlew.bat :app:assembleDebug
 ```
 
@@ -82,7 +90,7 @@ Release 构建需要自行配置 `HONGGUOTV_KEYSTORE`、`HONGGUOTV_STORE_PASSWOR
 
 从 43 版起，应用仅检查本仓库的最新正式 Release。42 版及更早版本需要手动覆盖安装一次。数据脚本仍由上游 HongGuoAPI 提供。
 
-发布时请沿用 [45 版说明模板](release-notes/phone.45.md)，保留包名、versionCode 和 minSdk 的反引号格式，并填入 APK 的实际值。标签格式为 `phone-v2.2.2-45`，对应版本名 `2.2.2-phone.45`。将 APK 作为 `Go.apk` 附件上传，显示名称用 `红果Go.apk`。更新器使用 GitHub 提供的 SHA-256，安装前还会核对包名、版本和签名。请勿将其他渠道的版本标为 Latest。
+发布时请沿用 [46 版说明模板](release-notes/phone.46.md)，保留包名、versionCode 和 minSdk 的反引号格式，并填入 APK 的实际值。标签格式为 `phone-v2.2.2-46`，对应版本名 `2.2.2-phone.46`。将 APK 作为 `Go.apk` 附件上传，显示名称用 `红果Go.apk`。更新器使用 GitHub 提供的 SHA-256，安装前还会核对包名、版本和签名。请勿将其他渠道的版本标为 Latest。
 
 从 45 版开始，连接 GitHub API 失败时会读取最新 Release 的 `update.json`。在仓库根目录执行以下命令，使用实际 APK 和同次构建的元数据生成该文件，将它与 APK 一起作为发布附件上传。
 
@@ -91,6 +99,8 @@ python release-notes/build-phone-update.py 红果Go.apk kotlin-tv/app/build/outp
 ```
 
 ## 检查记录与反馈
+
+46 版通过 234 项自动测试。已在 Android 15 模拟器上从 45 版覆盖升级，验证搜索返回、跨分段选集、横屏返回竖屏和续播。
 
 45 版通过 46 项自动测试，覆盖更新通道、后台任务、通知权限和同版本去重。
 

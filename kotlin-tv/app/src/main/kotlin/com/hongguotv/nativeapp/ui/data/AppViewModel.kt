@@ -449,11 +449,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             attempt++
-            if (attempt > SCRIPT_BOOTSTRAP_RETRIES) {
+            val engineUnavailable = outcome is ScriptUpdateOutcome.Failed && outcome.engineUnavailable
+            if (engineUnavailable || attempt > SCRIPT_BOOTSTRAP_RETRIES) {
                 val message = bootstrapErrorText(
                     (outcome as? ScriptUpdateOutcome.Failed)?.message ?: "数据脚本下载失败",
                 )
-                _state.update { it.copy(scriptSetup = ScriptSetupState(preparing = false, error = message)) }
+                _state.update { it.copy(scriptSetup = ScriptSetupState(error = message, engineUnavailable = engineUnavailable)) }
                 return
             }
             _state.update { it.copy(scriptSetup = ScriptSetupState(preparing = true)) }
@@ -464,7 +465,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** 把更新器里的技术性错误翻成能照着做的一句话。 */
     private fun bootstrapErrorText(raw: String): String = when {
         raw.contains("HTTP 4") || raw.contains("HTTP 5") -> "发布服务器暂时不可用（$raw），请稍后重试"
-        raw.contains("超时") || raw.contains("timeout", ignoreCase = true) -> "连接发布通道超时，请检查电视网络"
+        raw.contains("超时") || raw.contains("timeout", ignoreCase = true) -> "连接发布通道超时，请检查网络连接"
         raw.contains("长度") || raw.contains("摘要") || raw.contains("编译") || raw.contains("有效脚本") ->
             "下载内容校验未通过，已自动重试"
         else -> raw
@@ -2163,14 +2164,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val id = _state.value.detail.series?.id ?: return
         val progress = library.progress(id)
         val perEpisode = library.episodeProgress(id)
+        val count = _state.value.detail.detail?.episodes?.size ?: return
+        val (index, position) = resumePoint(id, count)
         _state.update { s ->
-            val episodes = s.detail.detail?.episodes?.size ?: 0
+            if (s.detail.series?.id != id) return@update s
             s.copy(
                 detail = s.detail.copy(
                     favorite = library.favorite(id),
-                    resumeIndex = progress?.episodeIndex?.coerceIn(0, (episodes - 1).coerceAtLeast(0)) ?: s.detail.resumeIndex,
-                    resumePosition = progress?.position ?: s.detail.resumePosition,
-                    resumeProgress = progress?.let { progressOf(it) } ?: s.detail.resumeProgress,
+                    resumeIndex = index,
+                    resumePosition = position,
+                    resumeProgress = progress?.let { progressOf(it) },
                     episodeProgress = perEpisode,
                 ),
             )
@@ -2307,8 +2310,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 val progress = library.progress(series.id)
-                val resumeIndex = (progress?.episodeIndex ?: 0)
-                    .coerceIn(0, (data.episodes.size - 1).coerceAtLeast(0))
+                val (resumeIndex, resumePosition) = resumePoint(series.id, data.episodes.size)
                 // 待上线剧详情接口是空壳：用榜单卡片的封面/标题补齐，详情页才有海报、真名和背景。
                 val mergedSeries = mergedDetailSeries(data.series, series)
                 val mergedData = if (mergedSeries == data.series) data else data.copy(series = mergedSeries)
@@ -2320,7 +2322,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             detail = mergedData,
                             favorite = library.favorite(data.series.id),
                             resumeIndex = resumeIndex,
-                            resumePosition = progress?.position ?: 0L,
+                            resumePosition = resumePosition,
                             resumeProgress = progress?.let { p -> progressOf(p) },
                             episodeProgress = library.episodeProgress(series.id),
                             reserved = isReserved(data.series.id),
@@ -3726,7 +3728,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- 搜索
 
+    private fun cancelSearchRequests() {
+        searchJob?.cancel()
+        suggestJob?.cancel()
+    }
+
     fun openSearch() {
+        cancelSearchRequests()
         // 每次进入搜索都从干净状态开始：上次的关键词、结果、提交态都不该留到下一次。
         // 只保留「大家在搜」缓存和本地搜索历史，避免重复请求。
         val hot = _state.value.search.hot
@@ -3743,12 +3751,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateQuery(value: String) {
-        _state.update { it.copy(search = it.search.copy(query = value, error = null)) }
-        suggestJob?.cancel()
-        if (value.isBlank()) {
-            _state.update { it.copy(search = it.search.copy(suggestions = emptyList())) }
-            return
-        }
+        if (value == _state.value.search.query) return
+        cancelSearchRequests()
+        _state.update { it.copy(search = it.search.editing(value)) }
+        if (value.isBlank()) return
         suggestJob = viewModelScope.launch {
             // 150ms 足够滤掉连打，又不会让联想显得迟钝；真正的去重由脚本门面的 TTL 缓存兜住，
             // 同一个前缀在 5 分钟内不会再发第二次请求。
@@ -3763,6 +3769,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun submitSearch(query: String = _state.value.search.query, type: ContentType? = _state.value.search.type) {
         val clean = query.trim()
         if (clean.isEmpty()) return
+        cancelSearchRequests()
         library.rememberSearch(clean, type ?: ContentType.SHORT)
         _state.update {
             it.copy(
@@ -3781,7 +3788,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 ),
             )
         }
-        searchJob?.cancel()
         searchJob = viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
@@ -3790,7 +3796,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             result.onSuccess { page ->
                 _state.update {
-                    it.copy(search = it.search.copy(results = page.items, hasMore = page.hasMore, searching = false))
+                    it.copy(search = it.search.copy(results = page.items.distinctBy { item -> item.id }, hasMore = page.hasMore, searching = false))
                 }
             }.onFailure { error ->
                 _state.update {
@@ -3802,9 +3808,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadMoreSearch() {
         val s = _state.value.search
-        if (s.searching || !s.hasMore || s.results.isEmpty()) return
-        _state.update { it.copy(search = it.search.copy(searching = true)) }
-        viewModelScope.launch {
+        if (!s.submitted || s.searching || !s.hasMore || s.results.isEmpty()) return
+        _state.update { it.copy(search = it.search.copy(searching = true, error = null)) }
+        // 与首屏共用同一个可取消任务，换关键词、切分类、清空时取消上一页。
+        searchJob = viewModelScope.launch {
             val next = s.page + 1
             val result = withContext(Dispatchers.IO) {
                 runCatching {
@@ -3812,18 +3819,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             result.onSuccess { page ->
-                _state.update {
-                    it.copy(
-                        search = it.search.copy(
-                            results = (it.search.results + page.items).distinctBy { item -> item.id },
-                            hasMore = page.hasMore,
-                            searching = false,
-                            page = next,
-                        ),
-                    )
-                }
+                _state.update { it.copy(search = it.search.appendPage(page.items, page.hasMore)) }
             }.onFailure {
-                _state.update { it.copy(search = it.search.copy(searching = false, hasMore = false)) }
+                _state.update { it.copy(search = it.search.copy(searching = false, error = "加载失败，点击重试")) }
             }
         }
     }
@@ -3838,6 +3836,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearSearch() {
+        cancelSearchRequests()
         _state.update { it.copy(search = SearchState(history = library.searches(), hot = it.search.hot, hotLoading = false)) }
     }
 

@@ -27,6 +27,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -729,6 +730,9 @@ fun PortraitPlayerScreen(
 
             // 竖屏源的选集面板：从底部弹出、覆盖画面下半，替掉原来那行常驻把手。
             if (episodesOpen) {
+                Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                    detectTapGestures(onTap = { episodesOpen = false; poke() })
+                })
                 val selection = rememberEpisodeSelection(session.series.id, session.episodes.size, session.index)
                 val grid = rememberEpisodeGrid(selection, session.index)
                 val playSelected: (Int) -> Unit = { index ->
@@ -743,6 +747,7 @@ fun PortraitPlayerScreen(
                         .fillMaxHeight(0.62f)
                         .clip(RoundedCornerShape(topStart = d(18), topEnd = d(18)))
                         .background(Ink.Base)
+                        .pointerInput(Unit) { detectTapGestures(onTap = {}) }
                         .padding(horizontal = d(16), vertical = d(12)),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

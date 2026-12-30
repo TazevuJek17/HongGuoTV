@@ -41,7 +41,7 @@ sealed class ScriptUpdateOutcome {
         val size: Long,
     ) : ScriptUpdateOutcome()
 
-    data class Failed(val message: String) : ScriptUpdateOutcome()
+    data class Failed(val message: String, val engineUnavailable: Boolean = false) : ScriptUpdateOutcome()
 }
 
 /**
@@ -131,7 +131,12 @@ class JsScriptUpdater(
             return fail(error)
         }
 
-        if (!canCompile(plainScript)) {
+        val compiled = try {
+            canCompile(plainScript)
+        } catch (error: LinkageError) {
+            return fail(error)
+        }
+        if (!compiled) {
             return fail(IOException("新脚本无法编译，已放弃本次更新"))
         }
         if (!HongguoJs.installUpdate(context, plainScript, manifest.version, manifest.builtAt)) {
@@ -339,12 +344,13 @@ class JsScriptUpdater(
 
     private fun fail(error: Throwable): ScriptUpdateOutcome {
         val message = when (error) {
+            is LinkageError -> "无法加载播放引擎，请确认安装包与设备兼容后重新安装。"
             is IOException -> error.message ?: "网络不可用"
             is IllegalArgumentException -> error.message ?: "清单格式异常"
             else -> error.message ?: error.javaClass.simpleName
         }.orEmpty()
         prefs.edit().putString(KEY_ERROR, message).apply()
-        return ScriptUpdateOutcome.Failed(message)
+        return ScriptUpdateOutcome.Failed(message, engineUnavailable = error is LinkageError)
     }
 
     /** 设置页展示用：上次检查时间、已下载待生效版本。 */

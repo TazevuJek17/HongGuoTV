@@ -50,6 +50,7 @@ import com.hongguotv.nativeapp.ui.components.UpdateDialog
 import com.hongguotv.nativeapp.ui.components.TopBar
 import com.hongguotv.nativeapp.ui.components.tryRequestFocus
 import com.hongguotv.nativeapp.ui.data.AppViewModel
+import com.hongguotv.nativeapp.ui.data.canPlayEpisodes
 import com.hongguotv.nativeapp.ui.data.LoginMode
 import com.hongguotv.nativeapp.ui.data.StartupCategory
 import com.hongguotv.nativeapp.ui.nav.CollectionKind
@@ -136,7 +137,7 @@ fun HongguoApp(vm: AppViewModel) {
     var clock by remember { mutableStateOf("") }
     var showApiStatus by remember { mutableStateOf(false) }
     // 「接着看」直连播放：取剧集列表期间拦住重复点击，避免叠出多次跳转。
-    var resumingSeriesId by remember { mutableStateOf<String?>(null) }
+    val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val appScope = rememberCoroutineScope()
     val context = LocalContext.current
     val apiStatus by vm.apiStatus.collectAsStateWithLifecycle()
@@ -413,12 +414,13 @@ fun HongguoApp(vm: AppViewModel) {
         val current = route
         if (current is Route.Detail && current.autoplay && !state.detail.loading) {
             val detail = state.detail.detail
-            if (detail != null && detail.episodes.isNotEmpty()) {
+            if (detail != null && detail.series.id == current.seriesId && detail.canPlayEpisodes()) {
                 route = Route.Player(
                     series = detail.series,
                     episodes = detail.episodes,
                     episodeIndex = state.detail.resumeIndex.coerceIn(0, detail.episodes.lastIndex),
                     positionMs = state.detail.resumePosition,
+                    detailFrom = current.from,
                 )
             }
         }
@@ -505,7 +507,7 @@ fun HongguoApp(vm: AppViewModel) {
             is Route.Player -> if (current.startupCandidates.isNotEmpty()) {
                 startupBackGuard = false
                 Route.Main
-            } else Route.Detail(current.series.id, current.series)
+            } else current.backTarget()
             // 详情页记着来源：从演员榜点进作品，返回要回演员榜（列表还在，秒开）。
             is Route.Detail -> current.from ?: Route.Main
             is Route.ActorRank -> {
@@ -574,61 +576,67 @@ fun HongguoApp(vm: AppViewModel) {
                     LoadingState(label = "正在准备推荐…")
                 } else Box(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().padding(bottom = if (phoneLayout) 64.dp else 0.dp)) {
-                    MainTabContent(
-                        tab = tab,
-                        vm = vm,
-                        state = state,
-                        snapshot = snapshot,
-                        onTab = { tab = it },
-                        onDetail = { series -> vm.openDetail(series); route = Route.Detail(series.id, series) },
-                        onPlay = { series -> vm.openDetail(series); route = Route.Detail(series.id, series, autoplay = true) },
-                        onResume = { series ->
-                            if (resumingSeriesId == null) {
-                                resumingSeriesId = series.id
-                                vm.toast("正在打开上次进度…")
-                                appScope.launch {
-                                    val detail = vm.playbackDetail(series)
-                                    resumingSeriesId = null
-                                    if (detail != null && detail.episodes.isNotEmpty()) {
-                                        val (index, position) = vm.resumePoint(series.id, detail.episodes.size)
-                                        route = Route.Player(detail.series, detail.episodes, index, position)
-                                    } else {
-                                        // 取不到剧集列表时退回详情页，这条路用户至少能重试。
-                                        vm.toast("暂时无法获取剧集，已打开详情页")
-                                        vm.openDetail(series)
-                                        route = Route.Detail(series.id, series)
+                        val resumeScope = rememberCoroutineScope()
+                        var resumingSeriesId by remember(tab) { mutableStateOf<String?>(null) }
+                        pages.SaveableStateProvider("main-${tab.name}") {
+                            MainTabContent(
+                                tab = tab,
+                                vm = vm,
+                                state = state,
+                                snapshot = snapshot,
+                                onTab = { tab = it },
+                                onDetail = { series -> vm.openDetail(series); route = Route.Detail(series.id, series) },
+                                onPlay = { series -> vm.openDetail(series); route = Route.Detail(series.id, series, autoplay = true) },
+                                onResume = { series ->
+                                    if (resumingSeriesId == null) {
+                                        resumingSeriesId = series.id
+                                        vm.toast("正在打开上次进度…")
+                                        val sourceTab = tab
+                                        resumeScope.launch {
+                                            val detail = vm.playbackDetail(series)
+                                            resumingSeriesId = null
+                                            if (route != Route.Main || sourceTab != tab) return@launch
+                                            if (detail != null && detail.canPlayEpisodes()) {
+                                                val (index, position) = vm.resumePoint(series.id, detail.episodes.size)
+                                                route = Route.Player(detail.series, detail.episodes, index, position)
+                                            } else {
+                                                // 取不到剧集列表时退回详情页，这条路用户至少能重试。
+                                                vm.toast("暂时无法获取剧集，已打开详情页")
+                                                vm.openDetail(series)
+                                                route = Route.Detail(series.id, series)
+                                            }
+                                        }
                                     }
-                                }
-                            }
-                        },
-                        onSearch = { vm.openSearch(); route = Route.Search },
-                        onCollection = { kind -> route = Route.Collection(kind) },
-                        onActorRank = { route = Route.ActorRank },
-                        // 「我的预约」分区入口 → 新剧 Tab 的「新剧预约」子标签（已并回新剧页）。
-                        onCalendar = {
-                            // setNewDramaSubTab(2) 内部已按 subTab=2 拉面板，别再显式调 loadUpcomingPanel
-                            // （重复触发登录弹窗 / 重复 panel 请求）。
-                            vm.setNewDramaSubTab(2)
-                            tab = Tab.NEW_DRAMA
-                            route = Route.Main
-                            // 从追剧页快捷入口进来也必须走「内容落点」路径：把进入意图交给
-                            // pendingContent，待首屏到位、entryFocus attach 后精确送到「新剧预约」chip，
-                            // 绝不被 pendingFocus 钉回导航栏（那正是「焦点跑首页/顶部」的老毛病）。
-                            pendingContent = Tab.NEW_DRAMA
-                        },
-                        onApiStatus = { showApiStatus = true },
-                        homeEntry = homeEntry,
-                        theaterEntry = theaterEntry,
-                        rankEntry = rankEntry,
-                        newDramaEntry = newDramaEntry,
-                        libraryEntry = libraryEntry,
-                        settingsEntry = settingsEntry,
-                        accountEntry = accountEntry,
-                        // 顶栏锚点被隐藏时该 requester 从未 attach；传下去会被内容区「上」键
-                        // 当作焦点目标，落到悬空 requester 直接闪退。不可见时传 null 降级几何搜索。
-                        upFocus = tabAnchors[tab].takeIf { topBarAnchored },
-                        contentReturnTick = contentReturnTick,
-                    )
+                                },
+                                onSearch = { vm.openSearch(); route = Route.Search },
+                                onCollection = { kind -> route = Route.Collection(kind) },
+                                onActorRank = { route = Route.ActorRank },
+                                // 「我的预约」分区入口 → 新剧 Tab 的「新剧预约」子标签（已并回新剧页）。
+                                onCalendar = {
+                                    // setNewDramaSubTab(2) 内部已按 subTab=2 拉面板，别再显式调 loadUpcomingPanel
+                                    // （重复触发登录弹窗 / 重复 panel 请求）。
+                                    vm.setNewDramaSubTab(2)
+                                    tab = Tab.NEW_DRAMA
+                                    route = Route.Main
+                                    // 从追剧页快捷入口进来也必须走「内容落点」路径：把进入意图交给
+                                    // pendingContent，待首屏到位、entryFocus attach 后精确送到「新剧预约」chip，
+                                    // 绝不被 pendingFocus 钉回导航栏（那正是「焦点跑首页/顶部」的老毛病）。
+                                    pendingContent = Tab.NEW_DRAMA
+                                },
+                                onApiStatus = { showApiStatus = true },
+                                homeEntry = homeEntry,
+                                theaterEntry = theaterEntry,
+                                rankEntry = rankEntry,
+                                newDramaEntry = newDramaEntry,
+                                libraryEntry = libraryEntry,
+                                settingsEntry = settingsEntry,
+                                accountEntry = accountEntry,
+                                // 顶栏锚点被隐藏时该 requester 从未 attach；传下去会被内容区「上」键
+                                // 当作焦点目标，落到悬空 requester 直接闪退。不可见时传 null 降级几何搜索。
+                                upFocus = tabAnchors[tab].takeIf { topBarAnchored },
+                                contentReturnTick = if (phoneLayout) 0 else contentReturnTick,
+                            )
+                        }
                     }
                     if (!phoneLayout) TopBar(
                         current = tab,
@@ -685,32 +693,35 @@ fun HongguoApp(vm: AppViewModel) {
                     onPick = vm::pickCastCandidate,
                 )
 
-                is Route.Search -> SearchScreen(
-                    state = state.search,
-                    onQuery = vm::updateQuery,
-                    onSubmit = { vm.submitSearch(it) },
-                    onType = vm::setSearchType,
-                    onKeyboard = vm::toggleKeyboard,
-                    onLoadMore = vm::loadMoreSearch,
-                    onClearHistory = vm::clearSearchHistory,
-                    onClear = vm::clearSearch,
-                    // 最近搜索只保留纯关键词，点击统一走综合搜索：当初综合搜人名被强制记成短剧，
-                    // 若带上 type 回去就会退化成只搜短剧而搜不到演员名。
-                    onHistory = { q -> vm.submitSearch(q, null) },
-                    onDetail = { series -> vm.openDetail(series); route = Route.Detail(series.id, series) },
-                    onBack = { route = Route.Main },
-                )
+                is Route.Search -> pages.SaveableStateProvider("search") {
+                    SearchScreen(
+                        state = state.search,
+                        onQuery = vm::updateQuery,
+                        onSubmit = { vm.submitSearch(it) },
+                        onType = vm::setSearchType,
+                        onKeyboard = vm::toggleKeyboard,
+                        onLoadMore = vm::loadMoreSearch,
+                        onClearHistory = vm::clearSearchHistory,
+                        onClear = vm::clearSearch,
+                        // 最近搜索只保留纯关键词，点击统一走综合搜索：当初综合搜人名被强制记成短剧，
+                        // 若带上 type 回去就会退化成只搜短剧而搜不到演员名。
+                        onHistory = { q -> vm.submitSearch(q, null) },
+                        onDetail = { series -> vm.openDetail(series); route = Route.Detail(series.id, series, from = target) },
+                        onBack = { route = Route.Main },
+                    )
+                }
 
                 is Route.Detail -> DetailScreen(
                     state = state.detail,
+                    onRetry = { vm.openDetail(target.seed) },
                     // 页内返回箭头与遥控器返回键走同一条路：从演员榜点进来的作品，回演员榜。
                     onBack = { route = target.from ?: Route.Main },
                     focusSeasonId = pendingSeasonFocus,
                     onSeasonFocusConsumed = { pendingSeasonFocus = null },
                     onPlay = { index, position ->
                         val detail = state.detail.detail
-                        if (detail != null && detail.episodes.isNotEmpty()) {
-                            route = Route.Player(detail.series, detail.episodes, index, position)
+                        if (detail != null && detail.series.id == target.seriesId && detail.canPlayEpisodes() && index in detail.episodes.indices) {
+                            route = Route.Player(detail.series, detail.episodes, index, position, detailFrom = target.from)
                         }
                     },
                     onNextEpisode = {},
@@ -749,23 +760,25 @@ fun HongguoApp(vm: AppViewModel) {
                     vm = vm,
                     clock = clock,
                     // 启动选剧模式下返回直接回首页；普通播放返回详情。
-                    onBack = {
+                    onBack = { playing ->
                         if (target.startupCandidates.isNotEmpty()) {
                             // 启动选剧层返回首页：用掉保护，下次在首页按返回才退出。
                             startupBackGuard = false
                             route = Route.Main
-                        } else route = Route.Detail(target.series.id, target.series)
+                        } else route = target.backTarget(playing)
                     },
                     // 切剧已在 PlayerScreen 内通过 session.switchSeries 完成，无需外层重建 route。
                     onSwitchSeries = {},
                 )
 
-                is Route.Collection -> CollectionScreen(
-                    title = target.kind.title,
-                    entries = vm.collectionItems(target.kind),
-                    onDetail = { series -> vm.openDetail(series); route = Route.Detail(series.id, series) },
-                    onBack = { route = Route.Main },
-                )
+                is Route.Collection -> pages.SaveableStateProvider("collection-${target.kind}") {
+                    CollectionScreen(
+                        title = target.kind.title,
+                        entries = vm.collectionItems(target.kind),
+                        onDetail = { series -> vm.openDetail(series); route = Route.Detail(series.id, series, from = target) },
+                        onBack = { route = Route.Main },
+                    )
+                }
 
                 is Route.ActorRank -> ActorRankScreen(
                     state = state.actorRank,
@@ -856,7 +869,7 @@ private fun PlayerRoute(
     route: Route.Player,
     vm: AppViewModel,
     clock: String,
-    onBack: () -> Unit,
+    onBack: (com.hongguotv.core.Series) -> Unit,
     onSwitchSeries: (Int) -> Unit,
 ) {
     val sleepState by vm.sleepState.collectAsStateWithLifecycle()
@@ -892,6 +905,7 @@ private fun PlayerRoute(
         onDispose {
             // 先落盘再刷新首页：否则「接着看」要等下次启动才出现。
             session.release()
+            if (!startupMode) vm.refreshDetailResume()
             // 首页栏目重排延后一帧：别和「详情页重新上屏」抢同一帧的主线程。
             vm.syncWatchHistoryDeferred()
         }
@@ -923,7 +937,7 @@ private fun PlayerRoute(
     PlayerScreen(
         session = session,
         settings = remember { vm.settingsSnapshot() },
-        onBack = onBack,
+        onBack = { onBack(session.series) },
         clock = clock,
         startupCandidates = effectiveCandidates,
         startupIndex = route.startupIndex,

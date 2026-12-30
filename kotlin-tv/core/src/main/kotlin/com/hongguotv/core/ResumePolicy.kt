@@ -19,7 +19,8 @@ object ResumePolicy {
         position: Long,
         episodeCount: Int,
     ): Pair<Int, Long> {
-        val last = (episodeCount - 1).coerceAtLeast(0)
+        if (episodeCount <= 0) return 0 to 0L
+        val last = episodeCount - 1
         if (completed && episodeIndex < last) return (episodeIndex + 1) to 0L
         return episodeIndex.coerceIn(0, last) to position.coerceAtLeast(0L)
     }

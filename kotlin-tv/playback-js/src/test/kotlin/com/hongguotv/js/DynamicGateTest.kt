@@ -16,6 +16,22 @@ import org.junit.Test
  * 这是「任务并发」档位切换即时生效且不破坏 runtime 常驻池的核心保证。
  */
 class DynamicGateTest {
+    @Test
+    fun cancellationAfterGrantReturnsPermit() = runBlocking {
+        val gate = JsRuntimeThreads.DynamicGate(1)
+        for (interactive in listOf(false, true)) {
+            gate.acquire()
+            val waiter = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                gate.acquire(interactive)
+                gate.release()
+            }
+            gate.release()
+            waiter.cancelAndJoin()
+            withTimeout(1000) { gate.acquire() }
+            gate.release()
+        }
+    }
+
 
     /** 所有计数读写共用一把锁，避免测试自身的统计竞态。 */
     private class Counter {

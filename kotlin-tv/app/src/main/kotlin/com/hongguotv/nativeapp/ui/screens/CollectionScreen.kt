@@ -4,6 +4,11 @@ package com.hongguotv.nativeapp.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.ui.Alignment
+import com.hongguotv.nativeapp.ui.components.RoundIconButton
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -34,35 +39,45 @@ fun CollectionScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (entries.isEmpty()) {
-        Box(modifier.fillMaxSize().padding(top = d(96)), contentAlignment = androidx.compose.ui.Alignment.Center) {
-            EmptyState("这里还没有内容", "去首页或剧场挑一部喜欢的剧吧。")
-        }
-        return
-    }
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(ui.gridColumns(5, 8)),
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = ui.gutter, end = ui.gutter, top = d(96), bottom = d(60)),
-        horizontalArrangement = Arrangement.spacedBy(d(16)),
-        verticalArrangement = Arrangement.spacedBy(d(26)),
-    ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column {
-                Text(title, style = MaterialTheme.typography.displaySmall, color = Paper.Pure, fontWeight = FontWeight.Bold)
-                androidx.compose.foundation.layout.Spacer(Modifier.height(d(6)))
-                Text("共 ${entries.size} 部 · 按返回键回到上一页", style = MaterialTheme.typography.bodySmall, color = Paper.Tertiary)
-                androidx.compose.foundation.layout.Spacer(Modifier.height(d(16)))
+    val phone = ui.phone
+    Column(modifier.fillMaxSize()) {
+        if (phone) {
+            Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                RoundIconButton(Icons.AutoMirrored.Rounded.ArrowBack, onBack, size = 48.dp, iconSize = 22.dp, contentDescription = "返回")
+                Text(title, style = MaterialTheme.typography.titleMedium, color = Paper.Primary, fontWeight = FontWeight.Bold)
+                Text("  ·  ${entries.size} 部", style = MaterialTheme.typography.bodySmall, color = Paper.Tertiary)
             }
         }
-        items(entries, key = { it.series.id }) { entry ->
-            PosterCard(
-                series = entry.series,
-                onClick = { onDetail(entry.series) },
-                fillWidth = true,
-                subtitle = entry.label,
-                progress = entry.progress,
-            )
+        if (entries.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(top = if (phone) 0.dp else d(96)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                EmptyState("这里还没有内容", "去首页或剧场挑一部喜欢的剧吧。")
+            }
+            return@Column
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(ui.gridColumns(5, 8)),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = ui.gutter, end = ui.gutter, top = if (phone) 8.dp else d(96), bottom = if (phone) 24.dp else d(60)),
+            horizontalArrangement = Arrangement.spacedBy(d(16)),
+            verticalArrangement = Arrangement.spacedBy(d(26)),
+        ) {
+            if (!phone) item(span = { GridItemSpan(maxLineSpan) }) {
+                Column {
+                    Text(title, style = MaterialTheme.typography.displaySmall, color = Paper.Pure, fontWeight = FontWeight.Bold)
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(d(6)))
+                    Text("共 ${entries.size} 部 · 按返回键回到上一页", style = MaterialTheme.typography.bodySmall, color = Paper.Tertiary)
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(d(16)))
+                }
+            }
+            items(entries, key = { it.series.id }) { entry ->
+                PosterCard(
+                    series = entry.series,
+                    onClick = { onDetail(entry.series) },
+                    fillWidth = true,
+                    subtitle = entry.label,
+                    progress = entry.progress,
+                )
+            }
         }
     }
 }

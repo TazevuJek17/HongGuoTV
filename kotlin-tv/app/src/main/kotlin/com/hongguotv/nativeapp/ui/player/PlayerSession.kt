@@ -131,6 +131,7 @@ class PlayerSession(
 ) {
     // 跨季连播会在同一会话内把剧集整体换成下一季，因此 series/episodes 必须可观察，
     // 让 PlayerScreen 的季标题、集数、选集列表随之重组。
+    private val playbackGate = PlaybackGate()
     var series by mutableStateOf(initialSeries)
         private set
     var episodes by mutableStateOf(initialEpisodes)
@@ -1079,7 +1080,7 @@ class PlayerSession(
             AudioManager.AUDIOFOCUS_GAIN -> {
                 if (resumeOnAudioFocusGain) {
                     resumeOnAudioFocusGain = false
-                    if (player?.isPlaying != true) runCatching { player?.play() }
+                    if (player?.isPlaying != true && playbackGate.requestPlay()) runCatching { player?.play() }
                 }
             }
             AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
@@ -1109,7 +1110,7 @@ class PlayerSession(
             // 主实例此前没设这个，默认也是 USAGE_MEDIA 但 contentType=UNKNOWN，和备用实例不一致。
             exo.setAudioAttributes(mediaAudioAttributes(), false)
             exo.setHandleAudioBecomingNoisy(true)
-            exo.playWhenReady = true
+            exo.playWhenReady = playbackGate.requestPlay()
             applyPlaylistPolicy(exo)
             val listener = mainListenerFor(exo)
             exo.addListener(listener)
@@ -1363,7 +1364,7 @@ class PlayerSession(
             exo.setMediaSource(episodeSource(episodes[target], video))
             if (atMs > 0L) exo.seekTo(atMs)
             exo.prepare()
-            exo.playWhenReady = true
+            exo.playWhenReady = playbackGate.requestPlay()
             exo.setPlaybackSpeed(speed)
         }.onFailure { problem ->
             buffering = false
@@ -1687,7 +1688,7 @@ class PlayerSession(
             exo.setMediaSource(episodeSource(episodes[targetIndex], prepared))
             if (startMs > 0L) exo.seekTo(startMs)
             exo.prepare()
-            exo.playWhenReady = true
+            exo.playWhenReady = playbackGate.requestPlay()
             exo.setPlaybackSpeed(speed)
             loadingLabel = ""
         } catch (problem: Exception) {
@@ -2290,7 +2291,7 @@ class PlayerSession(
         // 预渲染阶段音量为 0（避免和第二实例抢声音），接管时必须恢复，
         // 否则下一集只有画面没有声音。
         standby.volume = 1f
-        standby.playWhenReady = true
+        standby.playWhenReady = playbackGate.requestPlay()
         standby.setPlaybackSpeed(speed)
         // 备用实例接管前已经 READY，不会再回调 STATE_READY：这里手动补齐时长、画面参数与弹幕。
         runCatching {
@@ -2970,27 +2971,25 @@ class PlayerSession(
             prepare(index, position)
             return
         }
-        if (exo.isPlaying) {
-            exo.pause()
+        if (exo.isPlaying || (exo.playWhenReady && exo.playbackState == Player.STATE_BUFFERING)) {
+            pause()
             // 暂停就落一次盘：用户停在这里切走/息屏，记录也不会丢；同时上报云端进度。
             save(completed = false, report = true)
-        } else exo.play()
+        } else play()
     }
 
     fun play() {
         // 用户主动恢复播放：取消「焦点回来自动续播」的挂起意图。
         resumeOnAudioFocusGain = false
-        player?.play()
+        if (playbackGate.requestPlay()) player?.play()
     }
 
     fun pause() {
         // 用户主动暂停：焦点回来就不该再自动续播。
         resumeOnAudioFocusGain = false
+        playbackGate.pause()
         player?.pause()
     }
-
-    /** 切到后台前是否在播：仅当切后台时正在播，回到前台才自动恢复，避免覆盖用户的手动暂停。 */
-    private var resumeOnForeground = false
 
     /**
      * Activity 进入后台（ON_STOP）：暂停播放并落盘进度。
@@ -2998,8 +2997,10 @@ class PlayerSession(
      */
     fun onAppBackground() {
         if (released) return
-        resumeOnForeground = playing
-        if (resumeOnForeground) {
+        // 缓冲时 isPlaying 为 false，但 playWhenReady 仍可能在退后台后触发起播。
+        val requested = player?.playWhenReady == true && player?.playbackState != Player.STATE_ENDED
+        playbackGate.background(requested)
+        if (requested) {
             runCatching { player?.pause() }
             // 暂停即落盘：切后台/息屏时进度不丢；同时上报云端进度。
             save(completed = false, report = true)
@@ -3011,9 +3012,7 @@ class PlayerSession(
     /** Activity 回到前台（ON_START）：只在切后台前正在播时恢复，尊重用户此前的暂停。 */
     fun onAppForeground() {
         if (released) return
-        val shouldResume = resumeOnForeground
-        resumeOnForeground = false
-        if (shouldResume && player?.isPlaying != true) {
+        if (playbackGate.foreground() && player?.isPlaying != true) {
             runCatching { player?.play() }
         }
         // 后台期间备用实例可能被系统回收：回前台缓一拍再补建，别和刚恢复的主画面抢资源。

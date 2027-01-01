@@ -198,6 +198,27 @@ class PhoneSpeedLayoutTest {
         assertEquals(listOf(1.75f), selections)
     }
 
+    @Test fun lockedPanelRestoresPreviousManualRateEvenAfterNoticeExpires() {
+        rates.select(1.75f)
+        rates.beginHold()
+        rates.updateHold(triple = true, lock = true)
+        rates.finishHold(true)
+        rates.clearNotice()
+        var closed = 0
+        compose.setContent {
+            Viewport(Window(580, 260, 1.7f)) {
+                PhoneSpeedPanel("播放倍速", rates.fixed, rates::select, { closed++ }, rates, Modifier.fillMaxSize())
+            }
+        }
+        compose.onNodeWithText("倍速已锁定", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("解锁并恢复  1.75×").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        compose.runOnIdle {
+            assertEquals(1, closed)
+            assertNull(rates.locked)
+            assertEquals(1.75f, rates.effective)
+        }
+    }
+
     @Test fun notificationUsesSingleActionAndNeverBlocksAfterUndo() {
         compose.setContent { Viewport(narrow) { SpeedFeedback(rates) } }
         compose.runOnIdle { rates.beginHold() }
@@ -205,8 +226,9 @@ class PhoneSpeedLayoutTest {
         compose.runOnIdle { rates.updateHold(true, true) }
         compose.onNodeWithText("松手锁定 3×").assertIsDisplayed()
         compose.runOnIdle { rates.finishHold(true) }
-        compose.onNodeWithText("3× 已锁定 · 撤销").assertHeightIsAtLeast(48.dp).performClick()
-        compose.onNodeWithText("3× 已锁定 · 撤销").assertDoesNotExist()
+        checkText("3× · 两侧上滑解锁")
+        compose.onNodeWithText("3× · 两侧上滑解锁").assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithText("3× · 两侧上滑解锁").assertDoesNotExist()
         assertEquals(1.25f, rates.effective)
     }
 }

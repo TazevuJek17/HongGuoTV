@@ -195,7 +195,7 @@ class Library(context: Context) {
                 "favoriteGroups" -> state.groupsSnapshot().let { rows -> { LibraryDisk.groups(rows) } }
                 "searches" -> state.searches().let { rows -> { SearchHistory.encode(rows) } }
                 LibraryDisk.SERIES_SPEEDS -> state.speedOverrides().let { speeds ->
-                    { if (speeds.isEmpty()) null else org.json.JSONObject(speeds).toString() }
+                    { if (speeds.isEmpty()) null else LibraryDisk.speeds(speeds) }
                 }
                 "watched" -> state.watched().let { ids -> { ids } }
                 "hidden" -> state.hidden().let { ids -> { ids } }
@@ -394,7 +394,7 @@ class Library(context: Context) {
         get() = prefs.getBoolean("autoDowngradeNonAligned", false)
         set(value) { prefs.edit().putBoolean("autoDowngradeNonAligned", value).apply() }
     fun seriesSpeed(id: String) = state().seriesSpeed(id)
-    fun setSeriesSpeed(id: String, value: Float?) {
+    fun setSeriesSpeed(id: String, value: SeriesSpeed?) {
         if (state().setSeriesSpeed(id, value)) persist(LibraryDisk.SERIES_SPEEDS)
     }
     private fun clearSeriesSpeeds() {

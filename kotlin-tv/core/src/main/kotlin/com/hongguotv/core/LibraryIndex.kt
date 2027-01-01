@@ -20,12 +20,17 @@ class LibraryIndex(data: BackupData, updates: Map<String, FavoriteUpdate> = empt
     private var groupById = data.favoriteGroups.filterKeys { it in favoriteIds }
     var settings = data.settings
     // 只为主动选过倍速的剧写入覆盖值。没有记录时始终跟随全局默认值。
-    private val seriesSpeeds = linkedMapOf<String, Float>()
+    private val seriesSpeeds = linkedMapOf<String, SeriesSpeed>()
 
-    fun seriesSpeed(id: String): Float? = seriesSpeeds[id]
+    fun seriesSpeed(id: String): SeriesSpeed? = seriesSpeeds[id]
     fun speedOverrides() = seriesSpeeds.toMap()
-    fun setSeriesSpeed(id: String, speed: Float?): Boolean {
-        if (id.isBlank() || (speed != null && speed !in PlaybackSpeed.options)) return false
+    fun setSeriesSpeed(id: String, speed: SeriesSpeed?): Boolean {
+        if (id.isBlank()) return false
+        if (speed != null) {
+            if (speed.speed !in PlaybackSpeed.options) return false
+            if (speed.locked && speed.speed != 2f && speed.speed != 3f) return false
+            if (speed.previous != null && (!speed.locked || speed.previous !in PlaybackSpeed.options)) return false
+        }
         if (seriesSpeeds[id] == speed) return false
         if (speed == null) seriesSpeeds.remove(id) else seriesSpeeds[id] = speed
         return true
@@ -173,11 +178,31 @@ object LibraryDisk {
             SearchHistory.decode(values["searches"] as? String ?: "[]"), settings, series("later"), ids("hidden"), groupMap), updates).also { index ->
             val speeds = (values[SERIES_SPEEDS] as? String)?.let { runCatching { JSONObject(it) }.getOrNull() }
             speeds?.keys()?.forEach { id ->
-                val value = (speeds.opt(id) as? Number)?.toFloat()
-                if (value != null) index.setSeriesSpeed(id, value)
+                // 47 版只写数字，无法区分手动选档和手势锁定。保留原值，不推测之前的速度。
+                val value = when (val raw = speeds.opt(id)) {
+                    is Number -> SeriesSpeed(raw.toFloat())
+                    is JSONObject -> {
+                        val speed = (raw.opt("locked") as? Number)?.toFloat() ?: return@forEach
+                        val previous = raw.opt("previous")
+                        if (previous != null && previous !is Number) return@forEach
+                        SeriesSpeed(speed, locked = true, previous = previous?.toFloat())
+                    }
+                    else -> return@forEach
+                }
+                index.setSeriesSpeed(id, value)
             }
         }
     }
+    // Android 的 JSONObject 没有 put(String, Float)，显式使用双精度重载。
+    fun speeds(rows: Map<String, SeriesSpeed>) = JSONObject().apply {
+        rows.forEach { (id, rate) ->
+            if (rate.locked) {
+                val entry = JSONObject().put("locked", rate.speed.toDouble())
+                rate.previous?.let { entry.put("previous", it.toDouble()) }
+                put(id, entry)
+            } else put(id, rate.speed.toDouble())
+        }
+    }.toString()
     fun series(rows: List<Series>) = JSONArray(rows.map { it.toJson() }).toString()
     fun history(rows: List<BackupProgress>) = JSONArray(rows.map { p ->
         JSONObject().put("series", p.series.toJson()).put("episodeId", p.episodeId).put("episodeIndex", p.episodeIndex)

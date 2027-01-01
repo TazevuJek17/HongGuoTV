@@ -6,11 +6,11 @@
 
 ## 下载
 
-- [下载红果Go 2.2.2-phone.47](https://github.com/TazevuJek17/HongGuoTV/releases/tag/phone-v2.2.2-47)
+- [下载红果Go 2.2.2-phone.48](https://github.com/TazevuJek17/HongGuoTV/releases/tag/phone-v2.2.2-48)
 - [红果Go 宣传片](https://github.com/TazevuJek17/HongGuoTV/releases/download/phone-v2.2.2-37/HongGuoGo-promo.mp4)
 - [所有发布版本](https://github.com/TazevuJek17/HongGuoTV/releases)
 
-当前安装包的包名为 `com.x.hongguotv.review`，versionCode 为 `2026121347`。沿用此前手机适配版的调试证书，可覆盖安装同签名适配版，也可与上游原版并行安装。
+当前安装包的包名为 `com.x.hongguotv.review`，versionCode 为 `2026121348`。沿用此前手机适配版的调试证书，可覆盖安装同签名适配版，也可与上游原版并行安装。
 
 ## 手机适配内容
 
@@ -19,6 +19,14 @@
 - 横屏全屏保留 TV 播放界面，支持返回竖屏及左右滑动调整进度。
 - 手机弹幕设置支持字号、不透明度、速度和显示区域调整。
 - 播放进度条使用较小的可见滑块，同时保留触摸操作空间。
+
+### 48 版更新
+
+- 长按画面左侧或右侧，下滑并松手锁定倍速。锁定后，竖屏从两侧直接上滑解锁，中间上滑仍可切集。横屏全屏可在画面任意位置上滑解锁。
+- 看到「松手解锁」后松手，恢复锁定前的倍速。松手前滑回原处可以取消。也可以打开倍速面板，点「解锁并恢复」。
+- 锁定提示消失、同剧切集、转屏或重进播放器后仍可解锁。手动选择的 2× 和 3× 不会被上滑手势重置。
+
+43 至 47 版可在「我的 → 设置 → 关于」点击「检查更新」。第 47 版已锁定的倍速需要手动选回常用速度一次。详见 [48 版更新说明](release-notes/phone.48.md)。
 
 ### 47 版更新
 
@@ -83,8 +91,8 @@ Windows PowerShell 构建调试包：
 cd kotlin-tv
 $env:HONGGUOTV_APPLICATION_ID = "com.x.hongguotv.review"
 $env:HONGGUOTV_APP_LABEL = "红果Go"
-$env:HONGGUOTV_VERSION_NAME = "2.2.2-phone.47"
-$env:HONGGUOTV_VERSION_CODE = "2026121347"
+$env:HONGGUOTV_VERSION_NAME = "2.2.2-phone.48"
+$env:HONGGUOTV_VERSION_CODE = "2026121348"
 .\gradlew.bat :app:assembleDebug
 ```
 
@@ -98,7 +106,7 @@ Release 构建需要自行配置 `HONGGUOTV_KEYSTORE`、`HONGGUOTV_STORE_PASSWOR
 
 从 43 版起，应用仅检查本仓库的最新正式 Release。42 版及更早版本需要手动覆盖安装一次。数据脚本仍由上游 HongGuoAPI 提供。
 
-发布时请沿用 [47 版说明模板](release-notes/phone.47.md)，保留包名、versionCode 和 minSdk 的反引号格式，并填入 APK 的实际值。标签格式为 `phone-v2.2.2-47`，对应版本名 `2.2.2-phone.47`。将 APK 作为 `Go.apk` 附件上传，显示名称用 `红果Go.apk`。更新器使用 GitHub 提供的 SHA-256，安装前还会核对包名、版本和签名。请勿将其他渠道的版本标为 Latest。
+发布时请沿用 [48 版说明模板](release-notes/phone.48.md)，保留包名、versionCode 和 minSdk 的反引号格式，并填入 APK 的实际值。标签格式为 `phone-v2.2.2-48`，对应版本名 `2.2.2-phone.48`。将 APK 作为 `Go.apk` 附件上传，显示名称用 `红果Go.apk`。更新器使用 GitHub 提供的 SHA-256，安装前还会核对包名、版本和签名。请勿将其他渠道的版本标为 Latest。
 
 从 45 版开始，连接 GitHub API 失败时会读取最新 Release 的 `update.json`。在仓库根目录执行以下命令，使用实际 APK 和同次构建的元数据生成该文件，将它与 APK 一起作为发布附件上传。
 
@@ -107,6 +115,8 @@ python release-notes/build-phone-update.py 红果Go.apk kotlin-tv/app/build/outp
 ```
 
 ## 检查记录与反馈
+
+48 版通过 274 项自动测试，覆盖锁定提示消失后上滑解锁、滑回取消、切集、横滑调进度和重新打开后的倍速恢复。按 1156 × 2510 屏幕尺寸和系统安全区测试了手势及提示位置，尚未在实体手机上实测。
 
 47 版通过 260 项自动测试。手机布局按 1156 × 2510 截图尺寸、窄屏、大字号和横屏安全区进行控件渲染检查，尚未在实体手机上实测。
 

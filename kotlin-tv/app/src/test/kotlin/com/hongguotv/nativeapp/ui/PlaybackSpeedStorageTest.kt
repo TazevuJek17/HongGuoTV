@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hongguotv.nativeapp.ui
 
+import com.hongguotv.core.SeriesSpeed
 import android.os.Looper
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.robolectric.Shadows.shadowOf
@@ -55,14 +56,14 @@ class PlaybackSpeedStorageTest {
             rates.finishHold(true)
         }
         reopen { library ->
-            assertEquals(1.75f, library.seriesSpeed("A"))
-            assertEquals(2f, library.seriesSpeed("B"))
+            assertEquals(1.75f, library.seriesSpeed("A")?.speed)
+            assertEquals(2f, library.seriesSpeed("B")?.speed)
             assertEquals(1.25f, library.playbackSpeed)
             library.removeHistory("A")
         }
         reopen { library ->
             assertNull(library.seriesSpeed("A"))
-            assertEquals(2f, library.seriesSpeed("B"))
+            assertEquals(2f, library.seriesSpeed("B")?.speed)
             library.resetPlaybackPreferences()
         }
         reopen { library ->
@@ -71,15 +72,40 @@ class PlaybackSpeedStorageTest {
         }
     }
 
+    @Test fun lockRoundTripsAndUnlockRestoresPreviousFixedRateOnDisk() {
+        fun controller(library: Library) = PlaybackRates("A", library.playbackSpeed,
+            library::seriesSpeed, library::setSeriesSpeed, {})
+        reopen { library ->
+            controller(library).apply {
+                select(1.75f)
+                beginHold()
+                updateHold(triple = true, lock = true)
+                finishHold(true)
+                clearNotice()
+            }
+        }
+        reopen { library ->
+            val rates = controller(library)
+            assertEquals(3f, rates.effective)
+            assertEquals(1.75f, rates.restoreSpeed)
+            rates.undoLock(requireNotNull(rates.locked))
+        }
+        reopen { library ->
+            val rates = controller(library)
+            assertEquals(1.75f, rates.fixed)
+            assertNull(rates.locked)
+        }
+    }
+
     @Test fun restoringDefaultAndClearingHistoryRemoveOverridesFromDisk() {
         reopen { library ->
-            library.setSeriesSpeed("A", 3f)
-            library.setSeriesSpeed("B", .5f)
+            library.setSeriesSpeed("A", SeriesSpeed(3f))
+            library.setSeriesSpeed("B", SeriesSpeed(.5f))
             library.setSeriesSpeed("A", null)
         }
         reopen { library ->
             assertNull(library.seriesSpeed("A"))
-            assertEquals(.5f, library.seriesSpeed("B"))
+            assertEquals(.5f, library.seriesSpeed("B")?.speed)
             library.clearHistory()
         }
         reopen { library -> assertNull(library.seriesSpeed("B")) }

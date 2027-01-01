@@ -345,10 +345,11 @@ fun PortraitPlayerScreen(
                     .fillMaxSize()
                     .speedHoldGesture(
                         enabled = !locked && !episodesOpen && !danmakuSettingsOpen && !speedOpen &&
+                            !swipeAnimating && !switchingEpisode &&
                             session.error == null && session.seasonReservePrompt == null,
                         playbackKey = Triple(session, session.series.id, session.index),
                         rates = session.rates,
-                    ) { session.playing && !swipeAnimating && !switchingEpisode }
+                    ) { session.playing }
                     .then(
                         if (locked) Modifier else Modifier.pointerInput(Unit) {
                             var lastTapAt = 0L

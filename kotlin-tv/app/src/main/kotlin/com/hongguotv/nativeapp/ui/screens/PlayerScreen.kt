@@ -970,7 +970,7 @@ internal fun LandscapePlayerScreen(
         Box(
             Modifier
                 .fillMaxSize()
-                .speedHoldGesture(phoneGestures, playbackKey, session.rates) { session.playing }
+                .speedHoldGesture(phoneGestures, playbackKey, session.rates, fullWidthUnlock = true) { session.playing }
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onTap = {
@@ -1721,6 +1721,7 @@ internal fun LandscapePlayerScreen(
                 Modifier.align(Alignment.TopCenter)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(top = if (controlsVisible) 48.dp + d(22) else 0.dp),
+                fullWidthUnlock = true,
             )
         }
 

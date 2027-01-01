@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -142,8 +143,11 @@ internal fun PhoneSpeedPanel(
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     SpeedChoices(selected, onSelect)
                     if (rates != null) {
+                        val lock = rates.locked
                         Text(
-                            "长按左侧或右侧 2×，上滑 3×，下滑锁定",
+                            if (lock == null) "长按左侧或右侧 2×，上滑 3×，下滑锁定"
+                            else if (side) "倍速已锁定，在画面上向上滑动即可解锁"
+                            else "倍速已锁定，在画面左侧或右侧上滑即可解锁",
                             Modifier.padding(top = 14.dp),
                             color = Paper.Secondary, fontSize = 13.sp, lineHeight = 19.sp,
                         )
@@ -152,9 +156,14 @@ internal fun PhoneSpeedPanel(
                                 Modifier.padding(top = 6.dp, bottom = 18.dp),
                                 color = Paper.Tertiary, fontSize = 13.sp, lineHeight = 19.sp)
                         } else {
-                            Text("本剧恢复默认倍速  " + PlaybackSpeed.label(rates.default),
+                            val action = if (lock != null) "解锁并恢复  " + PlaybackSpeed.label(rates.restoreSpeed)
+                                else "本剧恢复默认倍速  " + PlaybackSpeed.label(rates.default)
+                            Text(action,
                                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    .clickable(role = Role.Button) { rates.select(null); onDismiss() }
+                                    .clickable(role = Role.Button) {
+                                        if (lock != null) rates.undoLock(lock) else rates.select(null)
+                                        onDismiss()
+                                    }
                                     .wrapContentHeight().padding(vertical = 8.dp),
                                 color = Paper.Primary, fontSize = 14.sp, lineHeight = 20.sp,
                                 fontWeight = FontWeight.Medium)
@@ -213,24 +222,34 @@ private fun SpeedChoices(selected: Float, onSelect: (Float) -> Unit) {
 }
 
 @Composable
-internal fun SpeedFeedback(rates: PlaybackRates, modifier: Modifier = Modifier) {
+internal fun SpeedFeedback(
+    rates: PlaybackRates,
+    modifier: Modifier = Modifier,
+    fullWidthUnlock: Boolean = false,
+) {
     val active = rates.hold
     val locked = rates.locked
-    if (active == null && locked == null) return
-    LaunchedEffect(locked) {
-        if (locked != null) {
-            delay(3000)
+    val notice = rates.notice
+    val ready = rates.unlockReady
+    if (active == null && notice == null && !ready) return
+    LaunchedEffect(rates, notice, ready) {
+        if (notice != null && !ready) {
+            delay(if (notice == PlaybackRates.Notice.LOCKED) 3000L else 1200L)
             rates.clearNotice()
         }
     }
     val label = PlaybackSpeed.label(rates.effective)
+    val hint = if (fullWidthUnlock) "上滑解锁" else "两侧上滑解锁"
     val message = when {
-        locked != null -> "$label 已锁定 · 撤销"
+        ready -> "松手解锁 · 恢复 " + PlaybackSpeed.label(rates.restoreSpeed)
+        locked != null -> if (LocalDensity.current.fontScale > 1.5f) "$label · $hint" else "$label 已锁定 · $hint"
+        notice == PlaybackRates.Notice.RESTORED -> "已解锁 · $label"
         active?.lockOnRelease == true -> "松手锁定 $label"
         else -> "$label 加速中"
     }
     val action = if (locked != null) Modifier.heightIn(min = 48.dp)
-        .clickable(role = Role.Button, onClickLabel = "撤销倍速锁定") { rates.undoLock(locked) }
+        .speedHoldGesture(true, locked, rates, fullWidthUnlock = true) { false }
+        .clickable(role = Role.Button, onClickLabel = "解锁并恢复原倍速") { rates.undoLock(locked) }
         else Modifier
     Box(modifier.padding(horizontal = 12.dp, vertical = 8.dp).then(action), contentAlignment = Alignment.Center) {
         Row(
@@ -240,7 +259,11 @@ internal fun SpeedFeedback(rates: PlaybackRates, modifier: Modifier = Modifier) 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            val icon = if (locked != null || active?.lockOnRelease == true) Icons.Rounded.Lock else Icons.Rounded.FastForward
+            val icon = when {
+                ready || notice == PlaybackRates.Notice.RESTORED -> Icons.Rounded.LockOpen
+                locked != null || active?.lockOnRelease == true -> Icons.Rounded.Lock
+                else -> Icons.Rounded.FastForward
+            }
             Icon(icon, null, tint = Paper.Pure, modifier = Modifier.size(16.dp))
             Text(message, color = Paper.Pure, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
         }

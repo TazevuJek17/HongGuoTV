@@ -3,51 +3,61 @@ package com.hongguotv.nativeapp.ui.player
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.setValue
 import com.hongguotv.core.PlaybackSpeed
+import com.hongguotv.core.SeriesSpeed
 
-/** 一次手势只借用当前播放器。选档或松手确认锁定时才记住本剧的速度。 */
+/** 手势锁定随本剧保存。屏幕上的提示到期不影响解锁。 */
 internal class PlaybackRates(
     initialId: String,
     val default: Float,
-    private val read: (String) -> Float?,
-    private val write: (String, Float?) -> Unit,
+    private val read: (String) -> SeriesSpeed?,
+    private val write: (String, SeriesSpeed?) -> Unit,
     private val applyRate: (Float) -> Unit,
 ) {
     data class Hold(val speed: Float, val lockOnRelease: Boolean = false)
-    class Locked(val previous: Float?)
+    enum class Notice { LOCKED, RESTORED }
 
     private var id = initialId
-    private var saved by mutableStateOf(read(initialId))
+    // 重新进入同一部剧时刷新对象身份，旧提示或未结束的手势不能解开新锁。
+    private var saved by mutableStateOf(read(initialId)?.copy(), referentialEqualityPolicy())
     var hold by mutableStateOf<Hold?>(null)
         private set
-    var locked by mutableStateOf<Locked?>(null)
+    var notice by mutableStateOf<Notice?>(null)
         private set
+    var unlockReady by mutableStateOf(false)
+        private set
+    val locked get() = saved?.takeIf { it.locked }
+    val restoreSpeed get() = locked?.previous ?: default
     val followsDefault get() = saved == null
-    val fixed get() = saved ?: default
+    val fixed get() = saved?.speed ?: default
     val effective get() = hold?.speed ?: fixed
 
     fun enterSeries(newId: String) {
         if (newId == id) return
         id = newId
-        hold = null
-        locked = null
-        saved = read(id)
-        applyRate(fixed)
+        update(read(id)?.copy(), persist = false)
     }
 
     /** null 表示取消本剧的单独设置。 */
     fun select(value: Float?) {
         if (value != null && value !in PlaybackSpeed.options) return
+        update(value?.let { SeriesSpeed(it) })
+    }
+
+    private fun update(value: SeriesSpeed?, persist: Boolean = true) {
         hold = null
-        locked = null
+        unlockReady = false
+        notice = null
         saved = value
-        write(id, value)
+        if (persist) write(id, value)
         applyRate(fixed)
     }
 
     fun beginHold() {
-        locked = null
+        if (locked != null) return
+        notice = null
         // 已经在 3× 观看时，按住屏幕不应降速。
         hold = Hold(maxOf(fixed, 2f))
         applyRate(effective)
@@ -66,19 +76,27 @@ internal class PlaybackRates(
         val active = hold ?: return
         hold = null
         if (releasedNormally && active.lockOnRelease) {
-            val before = saved
-            select(active.speed)
-            locked = Locked(before)
+            update(SeriesSpeed(active.speed, locked = true, previous = saved?.speed))
+            notice = Notice.LOCKED
         } else {
             applyRate(fixed)
         }
     }
 
-    fun cancelHold() = finishHold(releasedNormally = false)
+    fun cancelHold() {
+        unlockReady = false
+        finishHold(releasedNormally = false)
+    }
 
-    fun clearNotice() { locked = null }
+    fun clearNotice() { notice = null }
 
-    fun undoLock(notice: Locked) {
-        if (locked === notice) select(notice.previous)
+    fun previewUnlock(lock: SeriesSpeed, ready: Boolean) {
+        if (locked === lock) unlockReady = ready
+    }
+
+    fun undoLock(lock: SeriesSpeed) {
+        if (locked !== lock) return
+        select(lock.previous)
+        notice = Notice.RESTORED
     }
 }
